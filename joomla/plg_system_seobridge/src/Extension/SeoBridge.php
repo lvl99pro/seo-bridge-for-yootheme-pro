@@ -8,6 +8,7 @@ defined('_JEXEC') or die;
 
 use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Event\Plugin\System\Schemaorg\BeforeCompileHeadEvent;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
@@ -15,6 +16,7 @@ use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
+use SeoBridge\Core\Schema\GraphEnricher;
 use YOOtheme\Url;
 
 use function YOOtheme\app;
@@ -27,6 +29,11 @@ use function YOOtheme\app;
  * after the component, template and modules have rendered: an article's own builder layout renders
  * inside the component, BEFORE com_content sets the page title, so writing at render time would
  * be overwritten. Scope: no SEO extension (standalone).
+ *
+ * Joomla core schema.org: its system plugin builds the JSON-LD graph at onBeforeCompileHead from
+ * the document title/description, so the head is written first (Priority::HIGH). The graph is then
+ * enriched at onSchemaBeforeCompileHead with a low priority, after the core content plugin has
+ * added the Article node (GraphEnricher: host values win, bridge image fills gaps).
  */
 final class SeoBridge extends CMSPlugin implements SubscriberInterface
 {
@@ -36,7 +43,8 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
     {
         return [
             'onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL],
-            'onBeforeCompileHead' => ['onBeforeCompileHead', Priority::NORMAL],
+            'onBeforeCompileHead' => ['onBeforeCompileHead', Priority::HIGH],
+            'onSchemaBeforeCompileHead' => ['onSchemaBeforeCompileHead', Priority::LOW],
         ];
     }
 
@@ -71,6 +79,39 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         if ($data !== null) {
             $this->writeHead($data);
         }
+    }
+
+    public function onSchemaBeforeCompileHead(BeforeCompileHeadEvent $event): void
+    {
+        if (!$this->booted) {
+            return;
+        }
+
+        $schema = $event->getSchema();
+        $graph = $schema->toArray()['@graph'] ?? null;
+
+        if (!is_array($graph)) {
+            return;
+        }
+
+        $data = Collector::get();
+        $image = $data === null || $data->image === '' ? '' : $this->absoluteImage($data->image);
+        $schema->set('@graph', GraphEnricher::enrich($graph, $image, Uri::root()));
+    }
+
+    /**
+     * Social crawlers ignore relative URLs. On Joomla, YOOtheme's base URL has no host, so
+     * Url::to($path, [], $secure) yields "http:/path": prefix scheme+host+port ourselves.
+     */
+    private function absoluteImage(string $path): string
+    {
+        $image = (string) Url::to($path);
+
+        if (!preg_match('#^https?://#i', $image)) {
+            $image = Uri::getInstance()->toString(['scheme', 'host', 'port']) . '/' . ltrim($image, '/');
+        }
+
+        return $image;
     }
 
     /**
@@ -110,14 +151,7 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         if ($data->image !== '') {
-            // Social crawlers ignore relative URLs. On Joomla, YOOtheme's base URL has no host, so
-            // Url::to($path, [], $secure) yields "http:/path": prefix scheme+host+port ourselves.
-            $image = (string) Url::to($data->image);
-
-            if (!preg_match('#^https?://#i', $image)) {
-                $image = Uri::getInstance()->toString(['scheme', 'host', 'port']) . '/' . ltrim($image, '/');
-            }
-            $document->setMetaData('og:image', $image, 'property');
+            $document->setMetaData('og:image', $this->absoluteImage($data->image), 'property');
             $document->setMetaData('twitter:card', 'summary_large_image');
         }
     }

@@ -303,3 +303,51 @@ Matrices re-run after the change: WordPress `overall_rc=0`, Joomla `overall_rc=0
 - The Joomla builder UI.
 - Choosing an image from the media picker.
 - Binding inside a *template* through the UI: templates were tested through fixtures only.
+
+## Phase 1, step 6 — Joomla core schema.org connector (2026-12-10)
+
+In the plan this belongs to phase 1 ("connectors for … Joomla core"). Phase 2 is the
+analysis bridge.
+
+**What Joomla core already does.** The system plugin builds the JSON-LD graph at
+`onBeforeCompileHead` from the document title and description. The WebPage node therefore
+already carried the bridge's values, but only by plugin order: both ran at the same priority. The
+core content plugin then adds an `Article` node. That node takes `thumbnailUrl` (intro image) and
+`image` (full article image) as **relative** URLs, which crawlers ignore.
+
+**What the bridge adds.** `core/src/Schema/GraphEnricher.php` is pure and CMS-agnostic, with 9
+unit tests:
+- WebPage-like nodes without `primaryImageOfPage` get the bridge image as an `ImageObject`;
+- Article-like nodes without `image` get the bridge image. An image the article set itself
+  wins and is only made absolute;
+- relative `image` / `thumbnailUrl` become absolute against `Uri::root()`.
+
+The Joomla plugin now writes the head at `onBeforeCompileHead` with `Priority::HIGH`, so the order
+is guaranteed rather than lucky. It enriches the graph at `onSchemaBeforeCompileHead` with
+`Priority::LOW`, after the core content plugin has added the Article.
+
+**Evidence** (`dev/run-joomla-matrix.sh`, new `bin/check_schema.py`: no duplicate `@id`, at most
+one WebPage/Article, every image URL absolute, expected image on WebPage and Article):
+
+```
+event=seo_bridge.check label=joomla-template result=pass
+event=seo_bridge.check label=joomla-page-layout result=pass
+event=seo_bridge.schema_check label=joomla-template-schema result=pass nodes=4
+event=seo_bridge.schema_check label=joomla-page-layout-schema result=pass nodes=4
+event=seo_bridge.schema_check label=joomla-article-image-wins result=pass nodes=4
+event=seo_bridge.matrix host=joomla overall_rc=0
+```
+
+Negative control, with the bridge plugin disabled:
+`result=fail relative_url='images/joomla_black.png' webpage_image=None article_image=''`.
+
+**Joomla behaviour to know.** The content plugin caches article schema for `cachetime` minutes
+(`administrator/cache/schemaorg`), even with site caching off. The matrix edits the DB directly,
+so it clears that cache. Whether an editor's normal save clears it was **not verified**.
+
+**Not covered:**
+- Category and blog views: only single articles were checked.
+- Per-article schema saved in the schema.org tab.
+- Rich Results Test / validator.schema.org (needs the public internet; only local parsing so far).
+- The plan's other phase 1 items: theme RDFa suppression (none found in this template) and a
+  per-page "no schema" switch.

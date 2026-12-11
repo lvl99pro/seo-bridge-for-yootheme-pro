@@ -84,6 +84,11 @@ namespace Joomla\CMS\Language {
 namespace Joomla\CMS\Uri {
     class Uri
     {
+        public static function root(bool $pathonly = false, ?string $path = null): string
+        {
+            return '/';
+        }
+
         public static function getInstance(string $uri = 'SERVER'): self
         {
             return new self();
@@ -91,6 +96,39 @@ namespace Joomla\CMS\Uri {
 
         /** @param list<string> $parts */
         public function toString(array $parts = ['scheme', 'user', 'pass', 'host', 'port', 'path', 'query', 'fragment']): string
+        {
+            return '';
+        }
+    }
+}
+
+namespace Joomla\Registry {
+    class Registry
+    {
+        /** @return array<mixed> */
+        public function toArray(): array
+        {
+            return [];
+        }
+
+        public function set(string $path, mixed $value, ?string $separator = null): mixed
+        {
+            return $value;
+        }
+    }
+}
+
+namespace Joomla\CMS\Event\Plugin\System\Schemaorg {
+    use Joomla\Registry\Registry;
+
+    class BeforeCompileHeadEvent
+    {
+        public function getSchema(): Registry
+        {
+            return new Registry();
+        }
+
+        public function getContext(): string
         {
             return '';
         }

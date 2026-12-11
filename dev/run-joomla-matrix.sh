@@ -3,6 +3,8 @@
 #   1. article 2 rendered through the "seobridge1" article template;
 #   2. article "seo-bridge-layout", whose own builder layout holds the SEO element. Its layout
 #      renders inside the component, before com_content sets the title: proves the deferred write.
+#   3. the core schema.org graph: bridge image on WebPage and Article, absolute URLs, no
+#      duplicate nodes; an article's own "Full article image" wins over the bridge image.
 # Needs: dist/ built (bin/build.sh) and deployed to plugins/system/seobridge.
 #
 # Usage: dev/run-joomla-matrix.sh [<joomla-container>]   (default: yootheme-lab-joomla-1)
@@ -25,6 +27,38 @@ layout_id="$(fixture setup-joomla-layout.php)"
 	"Bridge: SEO Bridge spike article" "joomla_black.png" || rc=1
 "$root/bin/check_head.py" joomla-page-layout "$base&id=${layout_id#article=}" "Layout: " "Static article description" \
 	"Layout: SEO Bridge layout article" "maple.jpg" || rc=1
+
+schema() {
+	"$root/bin/check_schema.py" "$@" || rc=1
+}
+
+# Sets (or clears, with "") the "Full article image" of an article, as an editor would.
+full_image() {
+	docker exec "$container" php -r '
+		require "/var/www/html/configuration.php";
+		$c = new JConfig(); $db = new mysqli($c->host, $c->user, $c->password, $c->db);
+		$id = (int) $argv[1]; $image = $argv[2];
+		$row = $db->query("SELECT images FROM {$c->dbprefix}content WHERE id = $id")->fetch_row();
+		$images = json_decode($row[0] ?: "{}", true) ?: [];
+		$images["image_fulltext"] = $image;
+		$json = json_encode($images);
+		$stmt = $db->prepare("UPDATE {$c->dbprefix}content SET images = ? WHERE id = ?");
+		$stmt->bind_param("si", $json, $id);
+		$stmt->execute();
+	' "$1" "$2"
+	# The core content plugin caches article schema for "cachetime" minutes (even with site caching
+	# off). An editor's save goes through Joomla; this direct DB edit does not, so drop that cache.
+	docker exec "$container" rm -rf /var/www/html/administrator/cache/schemaorg /var/www/html/cache/schemaorg
+}
+
+# Known starting state: no "Full article image" (also clears the schema cache).
+full_image "${template_id#article=}" ""
+schema joomla-template-schema "$base&id=${template_id#article=}" joomla_black.png joomla_black.png
+schema joomla-page-layout-schema "$base&id=${layout_id#article=}" maple.jpg maple.jpg
+
+full_image "${template_id#article=}" "images/headers/raindrops.jpg"
+schema joomla-article-image-wins "$base&id=${template_id#article=}" joomla_black.png raindrops.jpg
+full_image "${template_id#article=}" ""
 
 echo "event=seo_bridge.matrix host=joomla overall_rc=$rc"
 exit "$rc"
