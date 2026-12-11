@@ -64,7 +64,19 @@ final class Plugin
         $data = Collector::get();
 
         if ($data !== null) {
-            defined('WPSEO_VERSION') ? self::feedYoast($data) : self::standalone($data);
+            $host = match (true) {
+                defined('WPSEO_VERSION') => 'yoast',
+                defined('RANK_MATH_VERSION') => 'rankmath',
+                default => 'standalone',
+            };
+
+            match ($host) {
+                'yoast' => self::feedYoast($data),
+                'rankmath' => self::feedRankMath($data),
+                default => self::standalone($data),
+            };
+
+            self::debug('feed', ['host' => $host, 'image' => $data->image === '' ? 'none' : $data->image]);
         }
 
         return $template;
@@ -135,15 +147,21 @@ final class Plugin
     /**
      * Hands the values to Yoast through its public filters; Yoast keeps rendering the head.
      *
-     * Rule: what the user set explicitly in Yoast wins; the bridge only fills gaps.
+     * Rule (shared with Rank Math): what the user set explicitly on the post in Yoast wins; the
+     * bridge value outranks Yoast's automatic fallbacks (excerpt, featured image), because
+     * binding the element in a YOOtheme template is itself an explicit choice.
      * - Title: only the `%%title%%` variable is replaced, so Yoast's title template
      *   (separator, site name, a custom per-post SEO title) stays in charge.
-     * - Description and images: used only when Yoast has no value of its own.
+     * - Description: unless the post has a Yoast meta / social description.
+     * - Image: unless the post has a Yoast social image. Yoast's own image keeps its
+     *   width/height/type tags, so those are corrected (or dropped) along with the URL; when
+     *   Yoast found no image at all, the bridge image is added.
      * Twitter title/description are left alone: X falls back to the og:* values.
      */
     private static function feedYoast(PageSeoData $data): void
     {
-        $fillEmpty = static fn(string $value) => static fn($current) => (string) $current === '' ? $value : $current;
+        $postId = (int) get_queried_object_id();
+        $explicit = static fn(string ...$keys): bool => self::hasPostMeta($postId, ...$keys);
 
         if ($data->title !== '') {
             add_filter('wpseo_replacements', static function ($replacements, $args) use ($data) {
@@ -159,15 +177,131 @@ final class Plugin
         }
 
         if ($data->description !== '') {
-            add_filter('wpseo_metadesc', $fillEmpty($data->description), 20);
-            add_filter('wpseo_opengraph_desc', $fillEmpty($data->description), 20);
+            $description = static fn() => $data->description;
+
+            if (!$explicit('_yoast_wpseo_metadesc')) {
+                add_filter('wpseo_metadesc', $description, 20);
+            }
+
+            // Yoast's og:description falls back to the meta description, then the excerpt.
+            if (!$explicit('_yoast_wpseo_opengraph-description', '_yoast_wpseo_metadesc')) {
+                add_filter('wpseo_opengraph_desc', $description, 20);
+            }
         }
 
         $image = self::imageUrl($data);
 
-        if ($image !== '') {
-            add_filter('wpseo_opengraph_image', $fillEmpty($image), 20);
-            add_filter('wpseo_twitter_image', $fillEmpty($image), 20);
+        if ($image === '') {
+            return;
+        }
+
+        if (!$explicit('_yoast_wpseo_opengraph-image', '_yoast_wpseo_opengraph-image-id')) {
+            $meta = self::imageMeta($image);
+
+            add_filter('wpseo_add_opengraph_additional_images', static function ($images) use ($image) {
+                if (is_object($images) && method_exists($images, 'has_images') && !$images->has_images()) {
+                    $images->add_image_by_url($image);
+                }
+
+                return $images;
+            });
+            add_filter('wpseo_opengraph_image', static fn() => $image, 20);
+            add_filter('wpseo_opengraph_image_width', static fn() => $meta['width'], 20);
+            add_filter('wpseo_opengraph_image_height', static fn() => $meta['height'], 20);
+            add_filter('wpseo_opengraph_image_type', static fn() => $meta['type'], 20);
+        }
+
+        if (!$explicit('_yoast_wpseo_twitter-image', '_yoast_wpseo_twitter-image-id')) {
+            add_filter('wpseo_twitter_image', static fn() => $image, 20);
+        }
+    }
+
+    private static function hasPostMeta(int $postId, string ...$keys): bool
+    {
+        foreach ($keys as $key) {
+            if ($postId > 0 && (string) get_post_meta($postId, $key, true) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Width/height/MIME type of an image URL when it is a media library attachment; zeros and an
+     * empty type otherwise, which makes the SEO plugin omit those tags instead of printing wrong ones.
+     *
+     * @return array{width: int, height: int, type: string}
+     */
+    private static function imageMeta(string $url): array
+    {
+        $id = attachment_url_to_postid($url);
+        $meta = $id > 0 ? wp_get_attachment_metadata($id) : false;
+
+        return [
+            'width' => (int) ($meta['width'] ?? 0),
+            'height' => (int) ($meta['height'] ?? 0),
+            'type' => $id > 0 ? (string) get_post_mime_type($id) : '',
+        ];
+    }
+
+    /**
+     * Hands the values to Rank Math through its public hooks; Rank Math keeps rendering the head.
+     *
+     * Same rule as Yoast: what the user set explicitly on the post in Rank Math wins.
+     * Unlike Yoast, Rank Math always derives a description (excerpt, then template) and an image
+     * (featured, then content, then default); the bridge value outranks those automatic fallbacks,
+     * because binding the element in a YOOtheme template is itself an explicit choice.
+     * - Title: only the `%title%` variable is replaced (`rank_math/replacements`).
+     * - Description: `rank_math/frontend/description`, unless the post has `rank_math_description`.
+     *   og:description and twitter:description fall back to it.
+     * - Image: added through `rank_math/opengraph/{network}/add_images`, before Rank Math picks
+     *   its own, unless the post has a Facebook/Twitter image set in Rank Math.
+     */
+    private static function feedRankMath(PageSeoData $data): void
+    {
+        $postId = (int) get_queried_object_id();
+        $explicit = static fn(string ...$keys): bool => self::hasPostMeta($postId, ...$keys);
+
+        if ($data->title !== '') {
+            add_filter('rank_math/replacements', static function ($replacements, $args) use ($data, $postId) {
+                // Only for the page being rendered: replacement vars also run for other objects.
+                $isCurrent = (int) ($args->ID ?? 0) === $postId;
+
+                if ($isCurrent && is_array($replacements) && array_key_exists('%title%', $replacements)) {
+                    $replacements['%title%'] = $data->title;
+                }
+
+                return $replacements;
+            }, 20, 2);
+        }
+
+        if ($data->description !== '' && !$explicit('rank_math_description')) {
+            add_filter('rank_math/frontend/description', static fn() => $data->description, 20);
+        }
+
+        $image = self::imageUrl($data);
+
+        if ($image === '') {
+            return;
+        }
+
+        foreach (['facebook', 'twitter'] as $network) {
+            // The meta key prefix lives on the network object, which Image keeps private; read it
+            // here, before the network's image() callback (priority 30) builds the images. Twitter
+            // switches to the "facebook" prefix when "use Facebook data" is on.
+            $prefix = $network;
+            add_action("rank_math/opengraph/{$network}", static function ($opengraph) use (&$prefix): void {
+                $prefix = (string) ($opengraph->prefix ?? $prefix);
+            }, 29);
+
+            add_action("rank_math/opengraph/{$network}/add_images", static function ($images) use ($image, $explicit, &$prefix): void {
+                if (!$explicit("rank_math_{$prefix}_image_id")) {
+                    $images->add_image_by_url($image);
+                }
+            });
+
+            unset($prefix); // break the reference before the next iteration
         }
     }
 

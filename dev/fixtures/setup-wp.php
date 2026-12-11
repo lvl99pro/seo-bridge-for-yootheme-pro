@@ -12,9 +12,9 @@ $bind = fn(string $name) => ['name' => $name, 'filters' => ['search' => '']];
 
 $elements = [
     ['type' => 'seo_bridge', 'props' => new stdClass(), 'source' => $src([
-        // "before" proves the head title comes from the bridge, not the host's own default.
+        // "before" proves the head title and description come from the bridge, not the host's own default.
         'seo_title' => ['name' => 'title', 'filters' => ['search' => '', 'before' => 'Bridge: ']],
-        'seo_description' => $bind('excerpt'),
+        'seo_description' => ['name' => 'excerpt', 'filters' => ['search' => '', 'before' => 'Bridge: ']],
         'seo_image' => $bind('featuredImage.url'),
     ])],
     ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],

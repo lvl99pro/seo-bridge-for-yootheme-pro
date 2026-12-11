@@ -133,3 +133,54 @@ then fetched; the meta was removed afterwards:
 **Not tested:**
 - Joomla with "Site Name in Page Titles" set to Before or After. The sandbox uses the default, None.
 - A Joomla menu item with its own "Browser Page Title": the bridge currently overrides it.
+
+## Phase 1, step 2 — Rank Math connector (2026-12-10)
+
+**Result: Rank Math 1.0.283 receives title, description and image through its public hooks; the
+same precedence rule now applies to Yoast.** Rank Math 1.0.284 was 2 days old, so 1.0.283
+(2026-11-25) was installed to respect the 7-day dependency rule.
+
+**One rule for every SEO plugin:**
+1. A value the user wrote by hand on the post, in the SEO plugin, wins.
+2. Otherwise the bridge value wins over the plugin's automatic fallbacks (excerpt, featured
+   image, content image, default image). Binding the element in a YOOtheme template is itself an
+   explicit choice.
+3. The title keeps the plugin's template: only the title variable is replaced.
+
+| | Rank Math | Yoast |
+|---|---|---|
+| Title | `rank_math/replacements`, `%title%` only, current object only | `wpseo_replacements`, `%%title%%` (unchanged) |
+| Description | `rank_math/frontend/description` unless `rank_math_description`; og/twitter fall back to it | `wpseo_metadesc` unless `_yoast_wpseo_metadesc`; `wpseo_opengraph_desc` unless that or `_yoast_wpseo_opengraph-description` |
+| Image | `rank_math/opengraph/{facebook,twitter}/add_images` unless `rank_math_{prefix}_image_id`; the prefix is read from the network object (`rank_math/opengraph/{network}`, priority 29) because `Image::$opengraph` is private | `wpseo_opengraph_image` + `_width/_height/_type` (taken from the attachment, so the tags match the new image) unless `_yoast_wpseo_opengraph-image(-id)`; `wpseo_add_opengraph_additional_images` adds the image when Yoast found none; `wpseo_twitter_image` unless `_yoast_wpseo_twitter-image(-id)` |
+
+**Behaviour change for Yoast.** Step 1 only filled empty values, so Yoast's og:description
+(the excerpt) and og:image (the featured image) beat the bridge. The new fixture exposed it.
+
+**Evidence: `dev/run-wp-matrix.sh`** runs every WordPress host on post 540 and restores the
+sandbox afterwards. The fixture now also prefixes the bound description with `Bridge: `, and
+`check_head.py` takes an optional expected og:image suffix. `proof-static-image.php` binds
+an image that is not the featured one, so the head shows which image won.
+
+```
+event=seo_bridge.check label=rankmath result=pass
+event=seo_bridge.check label=rankmath-bridge-image result=pass
+event=seo_bridge.check label=rankmath-explicit-wins result=pass
+event=seo_bridge.check label=yoast result=pass
+event=seo_bridge.check label=yoast-bridge-image result=pass
+event=seo_bridge.check label=yoast-explicit-wins result=pass
+event=seo_bridge.check label=standalone result=pass
+event=seo_bridge.check label=standalone-bridge-image result=pass
+event=seo_bridge.matrix overall_rc=0
+event=seo_bridge.check label=joomla-standalone result=pass   # regression, unchanged code
+```
+
+**Sandbox gotcha.** Rank Math prints nothing on the front end until the setup wizard's account
+step is connected or skipped (`Helper::is_invalid_registration`). The sandbox sets the option
+`rank_math_registration_skip = 1`, which is the same as clicking "skip".
+
+**Not tested:**
+- A page where the SEO plugin finds no image at all; the Yoast `additional_images` path did not run.
+- Rank Math's JSON-LD (`rank_math/json_ld`): schema is a later phase.
+- Rank Math's "Twitter: use Facebook data" switched off, with a separate Twitter image.
+- Non-post objects (archives, terms): the bridge only targets singular templates so far.
+- No unit tests yet; only the end-to-end head checks above.
