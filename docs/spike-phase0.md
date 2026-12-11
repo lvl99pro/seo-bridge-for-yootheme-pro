@@ -539,3 +539,38 @@ Three runs after the change: all 31 checks pass.
   Images tests) during this session. The fixture's read-modify-write keeps other keys (simulated
   round-trip identical). The YOOedge test removes that key itself, but a concurrent-write race with
   this fixture cannot be ruled out. It was not restored here.
+
+## Phase 2 spike — what the editors' SEO analysis already sees (2026-12-11)
+
+The plan's phase 2 ("analysis bridge") assumed that Yoast and Rank Math analyse nothing of a
+builder page. **Measured: that premise is mostly wrong.**
+
+**Why.** When the builder saves a page with its own layout, YOOtheme writes into `post_content` the
+layout rendered in the `content` context. That is simple HTML per element: `<h2>`, the text, and
+`<img alt>`. Then come `<!--more-->` and the layout JSON as an HTML comment
+(`PageController::savePage`: `"{$introtext}\n<!--more-->\n<!-- {$fulltext} -->"`). The editor
+analysis reads `post_content`, so it reads that HTML. The JSON is a comment, and it is ignored.
+
+**Fixture:** `dev/fixtures/setup-analysis-page.php`, page 887 "seo-bridge-analysis". It is saved
+the same way `savePage` saves, with focus keyphrase "maple syrup", and holds:
+- a static H2 and a static paragraph, both with the keyphrase;
+- an image with alt text;
+- one **dynamic** H3 bound to the page title.
+
+**Evidence** (block editor, playwright-cli headed, values read from each plugin's editor store):
+
+| Plugin | Input it analyses | Results on builder content |
+|---|---|---|
+| Yoast | `getEditorDataContent()` = the H2, paragraph and image HTML, then the comment | Keyphrase in subheading: good; Images: good; Keyphrase in introduction: good; density counts 2; text length 22 words (JSON not counted) |
+| Rank Math 1.0.283 | the same post content | `keywordInContent`, `keywordInSubheadings`, `keywordInImageAlt`, `contentHasAssets`: true |
+
+**The real gaps** (much smaller than planned):
+1. **Dynamic content is missing.** The `content` context renders nothing for an element bound to a
+   source, so the H3 bound to the title is absent. This matters when a page binds custom fields
+   (ACF, Joomla fields), not core fields the plugins already know.
+2. **Freshness.** The HTML is rewritten only when the builder saves. Editing the layout and then
+   looking at the analysis without saving shows the previous version.
+3. **Template-rendered posts.** The analysis sees the post's own content, which is normal WP. The
+   template's own elements are not seen, but they are site-wide, not per-post content.
+
+**Not covered:** Joomla, which has no editor analysis in core, and other analysis plugins.
