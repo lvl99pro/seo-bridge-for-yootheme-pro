@@ -87,6 +87,30 @@ final class PrimaryImageTest extends TestCase
         self::assertSame(self::NEW, $inline['url']);
     }
 
+    public function testAioseoStyleInlineImagesFollowWithoutTouchingOthers(): void
+    {
+        // AIOSEO: the page and the post carry inline ImageObjects, no primaryImageOfPage.
+        $graph = [
+            ['@type' => 'WebPage', '@id' => self::PAGE . '#webpage', 'url' => self::PAGE,
+                'image' => ['@type' => 'ImageObject', '@id' => self::PAGE . '#mainImage', 'url' => self::OLD, 'width' => 10, 'height' => 10]],
+            ['@type' => 'BlogPosting', '@id' => self::PAGE . '#blogposting', 'image' => ['@type' => 'ImageObject', 'url' => self::OLD]],
+            ['@type' => 'Event', '@id' => self::PAGE . '#event', 'image' => ['@type' => 'ImageObject', 'url' => 'https://example.test/other.jpg']],
+        ];
+
+        $out = PrimaryImage::apply($graph, self::NEW, self::META);
+        $page = self::node($out, 0);
+        $pageImage = is_array($page['image'] ?? null) ? $page['image'] : [];
+        $post = self::node($out, 1);
+        $postImage = is_array($post['image'] ?? null) ? $post['image'] : [];
+        $event = self::node($out, 2);
+        $eventImage = is_array($event['image'] ?? null) ? $event['image'] : [];
+
+        self::assertSame([self::PAGE . '#mainImage', self::NEW, 1200], [$pageImage['@id'] ?? null, $pageImage['url'] ?? null, $pageImage['width'] ?? null]);
+        self::assertSame(self::NEW, $postImage['url'] ?? null);
+        self::assertSame('https://example.test/other.jpg', $eventImage['url'] ?? null);
+        self::assertSame(['@id' => self::PAGE . '#primaryimage'], $page['primaryImageOfPage'] ?? null);
+    }
+
     public function testGraphWithoutAPageIsUntouched(): void
     {
         $nodes = [['@type' => 'Organization', 'logo' => ['@id' => self::OLD]]];

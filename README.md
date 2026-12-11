@@ -4,10 +4,14 @@ Open-source bridge (MIT) between YOOtheme Pro and the SEO plugin your site alrea
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** 0.1.3 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.1.3). It has been tested on WordPress
-(Yoast, Rank Math, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
+**Status:** 0.2.0 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.2.0). It has been tested on WordPress
+(Yoast, Rank Math, All in One SEO, SEOPress, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
+
+Other SEO plugins (The SEO Framework, Slim SEO, SmartCrawl, Squirrly) are detected and left alone:
+the bridge then prints no head tags of its own, so nothing is duplicated; the Schema element still
+outputs its structured data.
 
 ## Install
 
@@ -45,7 +49,7 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 |---|---|
 | `core/` | CMS-agnostic PHP: page data, JSON-LD graph rules (also meant for the static exporter) |
 | `yootheme/` | YOOtheme module: the invisible "SEO" and "Schema" builder elements |
-| `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, standalone) |
+| `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, AIOSEO, SEOPress, standalone) |
 | `joomla/plg_system_seobridge/` | Joomla system plugin adapter (standalone head + core schema.org graph) |
 | `bin/build.sh` | assembles the plugins and the reproducible release zips + `SHA256SUMS` into `dist/` |
 | `bin/check_head.py` | end-to-end head assertions against a running site |

@@ -25,7 +25,7 @@ together (without it: at most one).
 Pass "-" as a suffix to skip that check. Checks:
 - every ld+json block parses; no two nodes share an @id; at most one WebPage and one Article;
 - every image / thumbnailUrl / primaryImageOfPage.url is absolute (http/https);
-- WebPage.primaryImageOfPage and Article.image end with the given suffixes. Both may be a URL,
+- WebPage.primaryImageOfPage (else WebPage.image) and Article.image end with the given suffixes. Both may be a URL,
   an inline ImageObject or an {"@id": ...} reference to an ImageObject node (Yoast, Rank Math).
 Prints one structured line; exit 1 on failure.
 """
@@ -72,6 +72,19 @@ def image_urls(node: dict) -> list[str]:
     if isinstance(primary, dict) and isinstance(primary.get("url"), str):
         urls.append(primary["url"])
     return urls
+
+
+def walk(value: object) -> list[dict]:
+    """Every dict inside a JSON value, depth first."""
+    found: list[dict] = []
+    if isinstance(value, dict):
+        found.append(value)
+        for item in value.values():
+            found += walk(item)
+    elif isinstance(value, list):
+        for item in value:
+            found += walk(item)
+    return found
 
 
 def image_of(value: object, by_id: dict[str, dict]) -> str:
@@ -264,7 +277,12 @@ def main() -> int:
             if not image.startswith(("http://", "https://")):
                 failures.append(f"relative_url={image!r}")
 
-    by_id = {n["@id"]: n for n in nodes if isinstance(n.get("@id"), str)}
+    # Nested objects count too: AIOSEO points primaryImageOfPage at an ImageObject inlined in
+    # WebPage.image. Top-level nodes win over a nested copy with the same @id.
+    by_id = {
+        n["@id"]: n for n in walk(nodes) if len(n) > 1 and isinstance(n.get("@id"), str)
+    }
+    by_id.update({n["@id"]: n for n in nodes if isinstance(n.get("@id"), str)})
     for node in nodes:
         if types(node) & {"ImageObject"}:
             for key in ("url", "contentUrl"):
@@ -275,7 +293,9 @@ def main() -> int:
                     failures.append(f"relative_url={value!r}")
 
     if page_suffix != "-":
-        primary = image_of(pages[0].get("primaryImageOfPage"), by_id) if pages else ""
+        # AIOSEO declares the page image as WebPage.image when it has no primaryImageOfPage.
+        page = pages[0] if pages else {}
+        primary = image_of(page.get("primaryImageOfPage") or page.get("image"), by_id)
         if not primary.endswith(page_suffix):
             failures.append(f"webpage_image={primary!r}")
     if article_suffix != "-":

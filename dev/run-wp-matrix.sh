@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WordPress host matrix for SEO Bridge: Rank Math, Yoast and no SEO plugin, against the
-# page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, both SEO plugins installed.
+# WordPress host matrix for SEO Bridge: Rank Math, Yoast, AIOSEO, SEOPress and no SEO plugin,
+# against the page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, the four SEO
+# plugins installed.
 #
 # For each host it proves, on post 540 (template "seobridge1"):
 #   1. bridge values reach the head (title/description carry the fixture's "Bridge: " prefix);
@@ -8,7 +9,7 @@
 #   3. values the user set by hand on the post in the SEO plugin win over the bridge;
 #   4. on page "seo-bridge-page" (its own builder layout, no template, no image of its own), the
 #      element in the page layout feeds the head and its image is added.
-# With Yoast and Rank Math it also checks their JSON-LD graph (bin/check_schema.py): the page's
+# With Yoast, Rank Math and AIOSEO it also checks their JSON-LD graph (bin/check_schema.py): the page's
 # primary image and the article image follow og:image (bridge image, or the hand-set one).
 # Finally, with the element's "no structured data" switch on, the head keeps the bridge values and
 # the page prints no ld+json block and no RDFa at all.
@@ -56,22 +57,33 @@ check() {
 
 # JSON-LD check, only where an SEO plugin prints a graph. Args: <label> <url> <page-img> <article-img>
 schema() {
-	[[ "$host" == standalone ]] && return 0
+	# No page graph to check: no SEO plugin, or SEOPress free (no WebPage/Article nodes).
+	[[ "$host" == standalone || "$host" == seopress ]] && return 0
 	"$root/bin/check_schema.py" "$@" || rc=1
 }
 
-use_host() {
-	case "$1" in
-	rankmath) wp plugin deactivate wordpress-seo >/dev/null && wp plugin activate seo-by-rank-math >/dev/null ;;
-	yoast) wp plugin deactivate seo-by-rank-math >/dev/null && wp plugin activate wordpress-seo >/dev/null ;;
-	standalone) wp plugin deactivate seo-by-rank-math wordpress-seo >/dev/null ;;
-	esac
+seo_plugins=(wordpress-seo seo-by-rank-math all-in-one-seo-pack wp-seopress)
 
-	local active
-	active="$(wp plugin list --status=active --field=name | grep -E '^(wordpress-seo|seo-by-rank-math)$' | tr '\n' ' ' || true)"
+use_host() {
 	local want=""
-	[[ "$1" == yoast ]] && want="wordpress-seo "
-	[[ "$1" == rankmath ]] && want="seo-by-rank-math "
+	case "$1" in
+	yoast) want=wordpress-seo ;;
+	rankmath) want=seo-by-rank-math ;;
+	aioseo) want=all-in-one-seo-pack ;;
+	seopress) want=wp-seopress ;;
+	esac
+	[[ -z "$want" ]] || want="$want "
+
+	# The sandbox is shared: another session may switch plugins at the same moment. Try twice.
+	# --skip-plugins: with SEOPress active, `wp plugin list` prints nothing (exit 0).
+	local active="" attempt
+	for attempt in 1 2; do
+		wp plugin deactivate "${seo_plugins[@]}" >/dev/null
+		[[ -z "$want" ]] || wp plugin activate "${want% }" >/dev/null
+		active="$(wp plugin list --status=active --field=name --skip-plugins --skip-themes | grep -E '^(wordpress-seo|seo-by-rank-math|all-in-one-seo-pack|wp-seopress)$' | tr '\n' ' ' || true)"
+		[[ "$active" == "$want" ]] && break
+		echo "event=seo_bridge.matrix_retry host=$1 attempt=$attempt active_seo_plugins='$active'" >&2
+	done
 	if [[ "$active" != "$want" ]]; then
 		echo "event=seo_bridge.matrix_error host=$1 active_seo_plugins='$active'" >&2
 		exit 1
@@ -93,6 +105,15 @@ set_explicit() {
 		wp post meta update 540 _yoast_wpseo_opengraph-image-id 526
 		wp post meta update 540 _yoast_wpseo_opengraph-image "http://localhost:8080/wp-content/uploads/2026/12/$featured"
 		;;
+	aioseo)
+		wp eval-file /fx/aioseo-explicit.php on "http://localhost:8080/wp-content/uploads/2026/12/$featured"
+		;;
+	seopress)
+		wp post meta update 540 _seopress_titles_title "Custom title %%sep%% %%sitetitle%%"
+		wp post meta update 540 _seopress_titles_desc "Description written by hand."
+		wp post meta update 540 _seopress_social_fb_img "http://localhost:8080/wp-content/uploads/2026/12/$featured"
+		wp post meta update 540 _seopress_social_fb_img_attachment_id 526
+		;;
 	esac >/dev/null
 }
 
@@ -101,9 +122,11 @@ clear_explicit() {
 	# shellcheck disable=SC2016 # PHP code: $key must reach PHP unexpanded
 	wp eval 'foreach (["rank_math_title", "rank_math_description", "rank_math_facebook_image_id",
 		"rank_math_facebook_image", "_yoast_wpseo_title", "_yoast_wpseo_metadesc",
-		"_yoast_wpseo_opengraph-image-id", "_yoast_wpseo_opengraph-image"] as $key) {
+		"_yoast_wpseo_opengraph-image-id", "_yoast_wpseo_opengraph-image", "_seopress_titles_title",
+		"_seopress_titles_desc", "_seopress_social_fb_img", "_seopress_social_fb_img_attachment_id"] as $key) {
 		delete_post_meta(540, $key);
 	}' >/dev/null
+	wp eval-file /fx/aioseo-explicit.php off >/dev/null
 }
 
 wp eval-file /fx/setup-wp-page.php >/dev/null
@@ -114,7 +137,8 @@ restore() {
 	wp eval-file /fx/theme-breadcrumbs.php off >/dev/null || true
 	wp eval-file /fx/rankmath-local.php off >/dev/null || true
 	wp eval-file /fx/setup-wp.php >/dev/null || true
-	wp plugin deactivate seo-by-rank-math >/dev/null || true
+	clear_explicit || true
+	wp plugin deactivate seo-by-rank-math all-in-one-seo-pack wp-seopress >/dev/null || true
 	wp plugin activate wordpress-seo >/dev/null || true
 }
 trap restore EXIT
@@ -124,7 +148,7 @@ breadcrumbs() {
 	"$root/bin/check_schema.py" "$1" "$2" - - 1 || rc=1
 }
 
-for host in rankmath yoast standalone; do
+for host in rankmath yoast aioseo seopress standalone; do
 	use_host "$host"
 	title="$title_yoast"
 	[[ "$host" == standalone ]] && title="$title_core"

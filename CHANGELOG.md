@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-11
+
+### Added
+
+- **All in One SEO** (Lite/Pro) and **SEOPress** (free/PRO) on WordPress, with the same rule as
+  Yoast and Rank Math (a value set by hand in the SEO plugin wins):
+  - AIOSEO: title (the post-title part of the user's template), description, og/twitter image,
+    JSON-LD graph (primary image, typed nodes linked to the page, "no structured data" switch);
+  - SEOPress: title (`%%post_title%%` variable), description, og/twitter image; typed nodes in
+    the bridge's own JSON-LD block (SEOPress free has no page graph); "no structured data" switch.
+
+### Fixed
+
+- With AIOSEO or SEOPress active, 0.1.x printed a second set of description / og:* tags next
+  to the SEO plugin's, and the builder title was lost; with AIOSEO, the theme's breadcrumbs
+  doubled the plugin's BreadcrumbList. Other known SEO plugins without an adapter are now left
+  alone instead of getting duplicate tags.
+- Hosts that inline the page image (AIOSEO's WebPage and post `image`) get the bridge image there
+  too, not only in `primaryImageOfPage`.
+
 ## [0.1.3] — 2026-12-11
 
 ### Changed

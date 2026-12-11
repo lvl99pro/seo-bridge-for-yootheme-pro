@@ -9,6 +9,8 @@ use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\HostSchema;
 use SeoBridge\Core\Schema\PrimaryImage;
 use SeoBridge\Core\Schema\TypedNodes;
+use SeoBridge\WordPress\Hosts\Aioseo;
+use SeoBridge\WordPress\Hosts\SeoPress;
 use Throwable;
 use WP_Post;
 use YOOtheme\Builder;
@@ -48,6 +50,7 @@ final class Plugin
             };
             add_filter('wpseo_schema_graph', $record, PHP_INT_MAX);
             add_filter('rank_math/json_ld', $record, 999);
+            add_filter('aioseo_schema_output', $record, PHP_INT_MAX);
         }, 20);
     }
 
@@ -74,17 +77,18 @@ final class Plugin
             error_log(sprintf('event=seo_bridge.resolve_failed path=%s error=%s', self::requestPath(), $e->getMessage()));
         }
 
-        $host = match (true) {
-            defined('WPSEO_VERSION') => 'yoast',
-            defined('RANK_MATH_VERSION') => 'rankmath',
-            default => 'standalone',
-        };
+        $host = self::host();
         $data = Collector::get();
 
         if ($data !== null) {
             match ($host) {
                 'yoast' => self::feedYoast($data),
                 'rankmath' => self::feedRankMath($data),
+                'aioseo' => Aioseo::feed($data),
+                'seopress' => SeoPress::feed($data),
+                // An SEO plugin without an adapter prints its own head: printing ours too would
+                // duplicate every tag. The page keeps that plugin's values.
+                'other' => self::debug('host_unsupported', ['host' => 'other']),
                 default => self::standalone($data),
             };
 
@@ -124,6 +128,21 @@ final class Plugin
     }
 
     /**
+     * The SEO plugin that renders the head. "other": a known SEO plugin without an adapter.
+     */
+    private static function host(): string
+    {
+        return match (true) {
+            defined('WPSEO_VERSION') => 'yoast',
+            defined('RANK_MATH_VERSION') => 'rankmath',
+            Aioseo::active() => 'aioseo',
+            SeoPress::active() => 'seopress',
+            defined('THE_SEO_FRAMEWORK_VERSION'), defined('SLIM_SEO_VER'), defined('SMARTCRAWL_VERSION'), defined('SQ_VERSION') => 'other',
+            default => 'standalone',
+        };
+    }
+
+    /**
      * Typed nodes (Schema element) join the SEO plugin's graph, linked to its page node; with no
      * SEO plugin the bridge prints them as its own JSON-LD graph.
      *
@@ -137,6 +156,8 @@ final class Plugin
             'yoast' => add_filter('wpseo_schema_graph', $merge, 30),
             // After Rank Math's own entities (10, 99) and the image rewrite (120); before the recorder.
             'rankmath' => add_filter('rank_math/json_ld', $merge, 130),
+            'aioseo' => Aioseo::addTypedNodes($nodes),
+            // No page graph to join (SEOPress free, unsupported plugins): the bridge's own block.
             default => add_action('wp_head', static function () use ($nodes): void {
                 $json = json_encode(
                     ['@context' => 'https://schema.org', '@graph' => $nodes],
@@ -243,7 +264,8 @@ final class Plugin
         return $found;
     }
 
-    private static function imageUrl(PageSeoData $data): string
+    /** @internal shared with the host adapters */
+    public static function imageUrl(PageSeoData $data): string
     {
         // Passing $secure makes YOOtheme return an absolute URL; social crawlers ignore relative ones.
         return $data->image === '' ? '' : (string) Url::to($data->image, [], is_ssl());
@@ -325,7 +347,8 @@ final class Plugin
         }
     }
 
-    private static function hasPostMeta(int $postId, string ...$keys): bool
+    /** @internal shared with the host adapters */
+    public static function hasPostMeta(int $postId, string ...$keys): bool
     {
         foreach ($keys as $key) {
             $value = $postId > 0 ? get_post_meta($postId, $key, true) : '';
@@ -338,8 +361,8 @@ final class Plugin
         return false;
     }
 
-    /** ID of a hook's context object (a WP_Post, or the SEO plugin's args object); 0 when absent. */
-    private static function objectId(mixed $object): int
+    /** @internal ID of a hook's context object (a WP_Post, or the SEO plugin's args object); 0 when absent. */
+    public static function objectId(mixed $object): int
     {
         $id = is_object($object) && isset($object->ID) ? $object->ID : 0;
 
@@ -351,8 +374,10 @@ final class Plugin
      * empty type otherwise, which makes the SEO plugin omit those tags instead of printing wrong ones.
      *
      * @return array{width: int, height: int, type: string}
+     *
+     * @internal shared with the host adapters
      */
-    private static function imageMeta(string $url): array
+    public static function imageMeta(string $url): array
     {
         $id = attachment_url_to_postid($url);
         $meta = $id > 0 ? wp_get_attachment_metadata($id) : false;
@@ -441,12 +466,16 @@ final class Plugin
      * - Yoast: `wpseo_json_ld_output` returning false (Schema_Presenter prints nothing).
      * - Rank Math: an empty `rank_math/json_ld` array (JsonLD::json_ld() returns early). It runs
      *   last, after every other schema filter.
+     * - AIOSEO: `aioseo_schema_disable`; SEOPress: its schema blocks filtered to nothing.
+     * Unsupported SEO plugins keep their JSON-LD (there is no common switch).
      */
     private static function removeSchema(string $host): void
     {
         match ($host) {
             'yoast' => add_filter('wpseo_json_ld_output', '__return_false', PHP_INT_MAX),
             'rankmath' => add_filter('rank_math/json_ld', static fn() => [], PHP_INT_MAX),
+            'aioseo' => Aioseo::removeSchema(),
+            'seopress' => SeoPress::removeSchema(),
             default => null,
         };
     }
