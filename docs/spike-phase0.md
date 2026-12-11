@@ -1221,3 +1221,23 @@ pass; clean install `overall_rc=0`; PHPUnit 149/149; PHPStan max 0; no PHP warni
 **Not covered:** AIOSEO Pro and SEOPress PRO (paid: PRO schemas, breadcrumbs, Local SEO); SEOPress
 graph mode (10.4 option); the "other SEO plugin" guard was not run live (The SEO Framework etc.
 not installed); Rich Results Test on the AIOSEO graph.
+
+## Phase 4, step 2 — Rich Results Test on the AIOSEO graph (2026-12-11)
+
+Code-paste mode, no login (user-approved payload): the single `aioseo-schema` block of "Static test
+post 14" with AIOSEO 5.0.6.2 active — AIOSEO's WebPage, BlogPosting, Organization, WebSite and
+BreadcrumbList plus the bridge's Event, Product, Bakery and VideoObject merged into it.
+
+| Rich result | Result |
+|---|---|
+| Product snippets | valid (non-critical warnings) |
+| Merchant listings | invalid: only critical error "image URL not valid" — the localhost image, as with Yoast; plus optional description / shipping / returns |
+| Articles | valid |
+| Breadcrumbs | valid |
+| Events | valid |
+| Local businesses | valid |
+| Organization | valid |
+| Videos | valid |
+
+The merge into AIOSEO's graph (escaped smart tags, `mainEntityOfPage` to `#webpage`) keeps every
+type valid; the merchant listing still needs an image on a public URL (open item).
