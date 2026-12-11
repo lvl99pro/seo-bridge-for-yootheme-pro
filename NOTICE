@@ -1,0 +1,17 @@
+SEO Bridge for YOOtheme Pro
+Licensed under the MIT License (see LICENSE).
+
+Third-party material
+--------------------
+
+dev/stubs/yootheme.php, dev/stubs/joomla.php
+API signatures of YOOtheme Pro and Joomla, declared for static analysis (PHPStan) only. They
+follow their upstream licence (GPL-2.0-or-later), are never loaded at runtime and are not part
+of the plugin packages.
+
+The plugins call the public APIs and hooks of YOOtheme Pro, WordPress, Joomla and the supported
+SEO plugins (Yoast SEO, Rank Math, All in One SEO, SEOPress); none of their code is copied.
+
+This package does not include YOOtheme Pro. YOOtheme Pro is commercial software and must be
+installed separately; no YOOtheme Pro file may be committed to this repository. YOOtheme is a
+trademark of YOOtheme GmbH; this project is not affiliated with or endorsed by YOOtheme GmbH.

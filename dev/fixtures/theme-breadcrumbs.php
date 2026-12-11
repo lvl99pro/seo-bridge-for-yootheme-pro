@@ -1,4 +1,5 @@
 <?php
+
 // Turns the theme's site breadcrumbs (Customizer > Layout > Site > Breadcrumbs) on or off, for
 // pages without a builder layout. They print a BreadcrumbList as JSON-LD.
 // The theme settings live in the theme mod "config" (a JSON string), not in the "yootheme" option.

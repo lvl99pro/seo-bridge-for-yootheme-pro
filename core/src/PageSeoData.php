@@ -15,8 +15,7 @@ final class PageSeoData
         public readonly string $description = '',
         public readonly string $image = '',
         public readonly bool $noSchema = false,
-    ) {
-    }
+    ) {}
 
     /**
      * Builds the value object from raw element props, normalising whitespace and HTML.

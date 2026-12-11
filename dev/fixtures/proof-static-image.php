@@ -1,4 +1,5 @@
 <?php
+
 // Proof fixture: bind seo_image to a static image that is NOT the featured one, so the head
 // shows whether og:image comes from the bridge or from the SEO plugin. setup-wp.php restores it.
 // Pinned by file name: other sessions upload images to the shared library, so "the first other
@@ -17,7 +18,11 @@ $walk = function (&$node) use (&$walk, $url) {
         unset($node['source']['props']['seo_image']);
         $node['props'] = (array) $node['props'] + ['seo_image' => $url];
     }
-    if (isset($node['children'])) { foreach ($node['children'] as &$c) { $walk($c); } }
+    if (isset($node['children'])) {
+        foreach ($node['children'] as &$c) {
+            $walk($c);
+        }
+    }
 };
 $walk($opt['templates']['seobridge1']['layout']);
 update_option('yootheme', json_encode($opt, JSON_UNESCAPED_SLASHES), false);

@@ -83,9 +83,7 @@ namespace Joomla\CMS\Document {
         }
     }
 
-    class HtmlDocument extends Document
-    {
-    }
+    class HtmlDocument extends Document {}
 }
 
 namespace Joomla\CMS\Application {

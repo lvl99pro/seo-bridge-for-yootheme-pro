@@ -1,4 +1,5 @@
 <?php
+
 // Page with its OWN builder layout (no template): the SEO element sits in the page's layout.
 // The page has no featured image and no image in its content, so the SEO plugin finds no image of
 // its own: the bridge image must be added, not swapped. Run with `wp eval-file`; idempotent.

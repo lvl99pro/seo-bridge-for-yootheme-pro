@@ -15,6 +15,12 @@ repos:
         language: system
         files: ^composer\.lock$
         pass_filenames: false
+      - id: pint
+        name: pint (code style)
+        entry: vendor/bin/pint --test
+        language: system
+        types: [php]
+        pass_filenames: false
       # Unit tests and static analysis (PHPStan level max) on every PHP change.
       - id: phpunit
         name: phpunit

@@ -1270,3 +1270,33 @@ How the old version was faked without touching other sandbox users: WordPress �
 `dev/fixtures/fake-yootheme-version.php`, active only for requests with the header
 `X-Seo-Bridge-Fake-Yootheme`; Joomla — the template manifest's `<version>` swapped for the run and
 restored by a trap (only the bridge reads it at runtime).
+
+## Phase 4, step 4 — "other SEO plugin" guard, live with The SEO Framework 5.2.3 (2026-12-11)
+
+TSF installed in the sandbox (inactive afterwards), Yoast switched off for the run and restored.
+Bridge 0.2.1 detects it (`THE_SEO_FRAMEWORK_VERSION` → host `other`):
+
+| Page | title / description / og:title | og:image / twitter:image | JSON-LD |
+|---|---|---|---|
+| static-test-post-14 (template) | 1 / 1 / 1, TSF's values | 1 / 1 | TSF `WebSite`+`WebPage`; bridge block `Event`, `Product`, `Bakery`, `VideoObject` |
+| seo-bridge-page (own layout) | 1 / 1 / 1 | 0 / 0 | TSF only |
+| sample-page (no layout) | 1 / 1 / 1 | 0 / 0 | TSF only |
+
+No duplicated head tag: the guard works. Gap: on the post, TSF nests its own `BreadcrumbList` in
+`WebPage` while the template's builder Breadcrumbs element prints RDFa, so the page describes two
+breadcrumb lists (with Yoast / Rank Math / AIOSEO the theme's steps aside). Not an error for Google,
+but it breaks the "one BreadcrumbList" rule; closing it needs a TSF adapter (read its graph, like
+`HostSchema::record`).
+
+## Phase 4, step 5 — Merchant listing with a public image (2026-12-11)
+
+The only critical Rich Results error left (Yoast and AIOSEO runs) was the Product image on
+`localhost`. To prove that, a copy of `test-image-5.jpg` alone was served by a local
+`python -m http.server` (127.0.0.1) behind a temporary Cloudflare quick tunnel; the post's JSON-LD
+(Yoast graph, bridge 0.2.1) was pasted in code mode with only the Product `image` switched to the
+tunnel URL. Sandbox not exposed; tunnel and server stopped right after.
+
+Result: **8 valid items**, Merchant listings **valid** (non-critical: optional `description`,
+`hasMerchantReturnPolicy`, `shippingDetails`), plus Product snippets, Articles, Breadcrumbs,
+Events, Local businesses, Organization, Videos. On a public site the bridge's merchant listing is
+eligible as is.
