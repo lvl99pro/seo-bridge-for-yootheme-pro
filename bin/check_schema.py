@@ -2,12 +2,14 @@
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
-                       [--event <name>]
+                       [--event <name>] [--product <name>]
        check_schema.py <label> <url> absent
 
 --event asserts exactly one Event named <name>, valid for Google's Event rich result: ISO 8601
 startDate with an offset, a Place with an address or a VirtualLocation with a URL, absolute image
 URLs, and mainEntityOfPage pointing at the page node when the graph has one.
+--product asserts exactly one Product named <name> with an Offer carrying a numeric price (dot
+decimal) and an ISO 4217 currency, absolute image/offer URLs and the same mainEntityOfPage link.
 
 "absent" asserts the page prints no ld+json block and no schema.org RDFa at all (the "no structured
 data" switch). <breadcrumbs> asserts how many BreadcrumbList the page describes, JSON-LD and RDFa
@@ -109,12 +111,43 @@ def event_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]
     return failures
 
 
+PRICE = re.compile(r"^\d+(\.\d+)?$")
+
+
+def product_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]:
+    products = [n for n in nodes if "Product" in types(n)]
+    if len(products) != 1 or products[0].get("name") != name:
+        return [f"products={[p.get('name') for p in products]!r} expected={name!r}"]
+    product, failures = products[0], []
+    offer = product.get("offers")
+    if not isinstance(offer, dict) or offer.get("@type") != "Offer":
+        return [f"product_offer={offer!r}"]
+    if not PRICE.match(str(offer.get("price", ""))):
+        failures.append(f"product_price={offer.get('price')!r}")
+    if not re.match(r"^[A-Z]{3}$", str(offer.get("priceCurrency", ""))):
+        failures.append(f"product_currency={offer.get('priceCurrency')!r}")
+    for value in [*product.get("image", []), offer.get("url", "")]:
+        if not str(value).startswith(("http://", "https://")):
+            failures.append(f"product_url={value!r}")
+    if pages and (product.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
+        "@id"
+    ):
+        failures.append(f"product_main_entity={product.get('mainEntityOfPage')!r}")
+    return failures
+
+
+def option(name: str) -> str | None:
+    if name not in sys.argv:
+        return None
+    i = sys.argv.index(name)
+    value = sys.argv[i + 1]
+    del sys.argv[i : i + 2]
+    return value
+
+
 def main() -> int:
-    event_name = None
-    if "--event" in sys.argv:
-        i = sys.argv.index("--event")
-        event_name = sys.argv[i + 1]
-        del sys.argv[i : i + 2]
+    event_name = option("--event")
+    product_name = option("--product")
     label, url = sys.argv[1:3]
     html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
@@ -174,6 +207,8 @@ def main() -> int:
 
     if event_name is not None:
         failures += event_failures(nodes, pages, event_name)
+    if product_name is not None:
+        failures += product_failures(nodes, pages, product_name)
 
     result = "pass" if not failures else "fail"
     print(

@@ -16,9 +16,10 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
 3. Optional: tick **Structured data → Remove all structured data** to print no JSON-LD on that
    page (the SEO plugin's included).
-4. For an event page, add the **Schema** element (group *System*), type *Event*, and map its
-   fields. It joins the SEO plugin's JSON-LD graph; with a required field empty (name, start date,
-   location) it outputs nothing.
+4. For an event or a product page, add the **Schema** element (group *System*), pick the type
+   (*Event* or *Product*) and map its fields. It joins the SEO plugin's JSON-LD graph; with a
+   required field empty it outputs nothing (Event: name, start date, location; Product: name,
+   price, currency).
 5. Your SEO plugin keeps rendering the head. When it already describes the breadcrumbs, the
    theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
    trail stays. A value you wrote by hand on a post in that

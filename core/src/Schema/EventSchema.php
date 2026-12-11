@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace SeoBridge\Core\Schema;
 
-use DateTimeImmutable;
 use DateTimeZone;
 use SeoBridge\Core\Text;
-use Throwable;
 
 /**
  * schema.org Event node from the "Schema" element's props (type Event).
@@ -33,14 +31,6 @@ final class EventSchema
         'mixed' => 'MixedEventAttendanceMode',
     ];
 
-    // Not specified ('') stays out of the node: claiming tickets are in stock is a promise.
-    private const AVAILABILITY = [
-        'in_stock' => 'InStock',
-        'limited' => 'LimitedAvailability',
-        'pre_order' => 'PreOrder',
-        'sold_out' => 'SoldOut',
-    ];
-
     /**
      * @param array<string, mixed>           $props
      * @param string                         $pageUrl  absolute URL of the page; the node's @id hangs off it
@@ -53,8 +43,8 @@ final class EventSchema
     public static function fromProps(array $props, string $pageUrl, DateTimeZone $timezone, int $index = 1, ?callable $absolute = null): ?array
     {
         $name = Text::plain($props['event_name'] ?? '');
-        $start = self::date($props['event_start'] ?? null, $timezone);
-        $attendance = self::choice($props['event_attendance'] ?? null, self::ATTENDANCE, 'offline');
+        $start = Fields::date($props['event_start'] ?? null, $timezone);
+        $attendance = Fields::choice($props['event_attendance'] ?? null, self::ATTENDANCE, 'offline');
         $location = self::location($props, $attendance, $absolute);
 
         if ($name === '' || $start === null || $location === null) {
@@ -68,7 +58,7 @@ final class EventSchema
             'startDate' => $start->format('c'),
         ];
 
-        $end = self::date($props['event_end'] ?? null, $timezone);
+        $end = Fields::date($props['event_end'] ?? null, $timezone);
 
         if ($end !== null && $end >= $start) {
             $node['endDate'] = $end->format('c');
@@ -80,14 +70,14 @@ final class EventSchema
             $node['description'] = $description;
         }
 
-        $image = self::url($props['event_image'] ?? null, $absolute);
+        $image = Fields::url($props['event_image'] ?? null, $absolute);
 
         if ($image !== '') {
             $node['image'] = [$image];
         }
 
         $node['eventAttendanceMode'] = 'https://schema.org/' . self::ATTENDANCE[$attendance];
-        $node['eventStatus'] = 'https://schema.org/' . self::STATUS[self::choice($props['event_status'] ?? null, self::STATUS, 'scheduled')];
+        $node['eventStatus'] = 'https://schema.org/' . self::STATUS[Fields::choice($props['event_status'] ?? null, self::STATUS, 'scheduled')];
         $node['location'] = $location;
 
         if (($offer = self::offer($props, $timezone, $absolute)) !== null) {
@@ -131,7 +121,7 @@ final class EventSchema
             ], static fn($v): bool => $v !== '');
         }
 
-        $online = self::url($props['event_online_url'] ?? null, $absolute);
+        $online = Fields::url($props['event_online_url'] ?? null, $absolute);
         $virtual = $online === '' ? null : ['@type' => 'VirtualLocation', 'url' => $online];
 
         return match ($attendance) {
@@ -149,72 +139,22 @@ final class EventSchema
      */
     private static function offer(array $props, DateTimeZone $timezone, ?callable $absolute): ?array
     {
-        $url = self::url($props['event_offer_url'] ?? null, $absolute);
+        $url = Fields::url($props['event_offer_url'] ?? null, $absolute);
 
         if ($url === '') {
             return null;
         }
 
-        $offer = ['@type' => 'Offer', 'url' => $url];
-        $price = is_scalar($props['event_offer_price'] ?? null) ? str_replace(',', '.', trim((string) $props['event_offer_price'])) : '';
-
-        if (is_numeric($price) && (float) $price >= 0) {
-            $offer['price'] = $price;
-        }
-
-        $currency = is_scalar($props['event_offer_currency'] ?? null) ? strtoupper(trim((string) $props['event_offer_currency'])) : '';
-
-        if (preg_match('/^[A-Z]{3}$/', $currency)) {
-            $offer['priceCurrency'] = $currency;
-        }
-
-        $availability = $props['event_offer_availability'] ?? null;
-
-        if (is_string($availability) && isset(self::AVAILABILITY[$availability])) {
-            $offer['availability'] = 'https://schema.org/' . self::AVAILABILITY[$availability];
-        }
-
-        // When tickets go on sale.
-        if (($validFrom = self::date($props['event_offer_valid_from'] ?? null, $timezone)) !== null) {
-            $offer['validFrom'] = $validFrom->format('c');
-        }
+        $offer = array_filter([
+            '@type' => 'Offer',
+            'url' => $url,
+            'price' => Fields::price($props['event_offer_price'] ?? null),
+            'priceCurrency' => Fields::currency($props['event_offer_currency'] ?? null),
+            'availability' => Fields::availability($props['event_offer_availability'] ?? null),
+            // When tickets go on sale.
+            'validFrom' => Fields::date($props['event_offer_valid_from'] ?? null, $timezone)?->format('c'),
+        ], static fn(?string $v): bool => $v !== null);
 
         return $offer;
-    }
-
-    private static function date(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
-    {
-        $value = is_scalar($value) ? trim((string) $value) : '';
-
-        // Free text such as "next friday" parses in PHP but is not a date anybody wrote down.
-        if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}/', $value)) {
-            return null;
-        }
-
-        try {
-            return new DateTimeImmutable($value, $timezone);
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /** @param (callable(string): string)|null $absolute */
-    private static function url(mixed $value, ?callable $absolute): string
-    {
-        $value = is_scalar($value) ? trim((string) $value) : '';
-
-        if ($value !== '' && $absolute !== null && !preg_match('#^https?://#i', $value)) {
-            $value = $absolute($value);
-        }
-
-        return preg_match('#^https?://\S+$#i', $value) ? $value : '';
-    }
-
-    /**
-     * @param array<string, string> $choices
-     */
-    private static function choice(mixed $value, array $choices, string $default): string
-    {
-        return is_string($value) && isset($choices[$value]) ? $value : $default;
     }
 }

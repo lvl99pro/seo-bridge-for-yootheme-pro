@@ -15,7 +15,7 @@
 # Breadcrumbs: the post template holds a builder Breadcrumbs element (RDFa), and "sample-page" (no
 # builder layout) shows the theme's site breadcrumbs (JSON-LD), switched on for the run. Each page
 # must describe exactly one BreadcrumbList: the SEO plugin's when it has one, else the theme's.
-# The post template also holds a Schema element (Event): one valid Event node per host.
+# The post template also holds two Schema elements: one valid Event and one valid Product per host.
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -128,9 +128,9 @@ for host in rankmath yoast standalone; do
 
 	wp eval-file /fx/setup-wp.php >/dev/null
 	check "$host" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
-	# Schema element (Event, name bound to the post title): merged into the host graph, linked to
+	# Schema elements (Event, name bound to the post title; Product, static): merged into the host graph, linked to
 	# its page node; with no SEO plugin, printed as the bridge's own graph.
-	"$root/bin/check_schema.py" "$host-event" "$url" - - --event "Static test post 14" || rc=1
+	"$root/bin/check_schema.py" "$host-event" "$url" - - --event "Static test post 14" --product "Bridge test mug" || rc=1
 	breadcrumbs "$host-breadcrumbs-element" "$url"
 	breadcrumbs "$host-breadcrumbs-theme" "$plain_url"
 	schema "$host-schema" "$url" "$featured" "$featured"

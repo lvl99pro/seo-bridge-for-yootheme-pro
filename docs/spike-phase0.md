@@ -705,3 +705,49 @@ Unknown values are dropped one by one, and the Offer keeps its other keys. Evide
 
 **Not covered:** no new Rich Results run (the two fields follow Google's documented format);
 the Joomla fixture has no Offer.
+
+## Phase 3, step 5 — typed schema: Product (2026-12-11)
+
+**Scope.** The Schema element gets a second type, *Product*, with one Offer. The requirements
+come from Google's product snippet and merchant listing docs (read 2026-12-11):
+
+- the snippet needs `name` plus one of `offers` / `review` / `aggregateRating`;
+- merchant listings need `name`, `image`, and an Offer with `price` and `priceCurrency`.
+
+**Rule chosen.** The node is output only with a name, a price and an ISO 4217 currency, which is
+the Offer path. The image is optional but recommended in the UI, because merchant listings need
+it. There are **no rating or review fields**: a site rating its own product is not something the
+bridge should automate, and Google treats fake reviews as spam.
+
+| Field | Output | Validation |
+|---|---|---|
+| Name (required) | `name` | plain text |
+| Description, Image, Brand | `description`, `image` (absolute), `brand` → Brand | |
+| SKU / GTIN | `sku` / `gtin` | SKU without whitespace; GTIN 8, 12, 13 or 14 digits (spaces and dashes removed) |
+| Price, Currency (required) | `offers.price` / `offers.priceCurrency` | number ≥ 0, comma becomes a dot / `^[A-Z]{3}$` |
+| Availability, Condition | `offers.availability` / `offers.itemCondition` | schema.org enum; Not specified → omitted |
+| Price valid until | `offers.priceValidUntil` | `YYYY-MM-DD` |
+| Buy URL | `offers.url` | absolute; defaults to the page |
+
+The validators the Event and the Product share (date, URL, price, currency, availability) moved
+into `core/src/Schema/Fields.php`. `@id` is `page#product`, `#product-2`…, counted apart from
+Events.
+
+**UI.** Each type's fields carry `show: $match(schema_type, '^Event$')` (or `'^Product$'`). In
+the real builder (page 594, Yoast), switching Type to Product hides every event field and shows
+the product fields; the selects start at "Not specified". Typing the name "UI mug", the price
+"12,50" and the currency "eur", then saving, gave a Product with price `12.50`, currency `EUR`,
+an Offer URL equal to the page, and `mainEntityOfPage` → the page. The page was then set back to
+Event.
+
+**Evidence:**
+
+- PHPUnit 82/82 (`ProductSchemaTest`, plus `TypedNodesTest` for separate counting);
+- PHPStan max: 0 errors;
+- WP matrix 34/34: the post template now also holds a Product element, and `check_schema.py
+  --product` validates it on Rank Math, Yoast and standalone;
+- Joomla matrix pass (Event only);
+- pre-commit pass.
+
+**Not covered:** no Rich Results Test on the Product yet; no Product in the Joomla fixture;
+merchant-listing extras (shipping, return policy) are left out on purpose.

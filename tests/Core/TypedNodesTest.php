@@ -25,6 +25,14 @@ final class TypedNodesTest extends TestCase
         self::assertSame([self::PAGE . '#event', self::PAGE . '#event-2'], array_column($nodes, '@id'));
     }
 
+    public function testEventsAndProductsAreCountedApart(): void
+    {
+        $product = ['schema_type' => 'Product', 'product_name' => 'Mug', 'product_offer_price' => '10', 'product_offer_currency' => 'EUR'];
+        $nodes = TypedNodes::build([self::event('A'), $product, $product], self::PAGE, new DateTimeZone('UTC'));
+
+        self::assertSame([self::PAGE . '#event', self::PAGE . '#product', self::PAGE . '#product-2'], array_column($nodes, '@id'));
+    }
+
     public function testUnknownTypeIsIgnored(): void
     {
         self::assertSame([], TypedNodes::build([['schema_type' => 'Recipe'] + self::event('A')], self::PAGE, new DateTimeZone('UTC')));

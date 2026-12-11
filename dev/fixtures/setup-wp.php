@@ -38,6 +38,18 @@ $elements = [
         'event_offer_availability' => 'in_stock',
         'event_offer_valid_from' => '2027-03-01 10:00',
     ], 'source' => $src(['event_name' => $bind('title')])],
+    // Schema element, type Product: static values; price with a comma decimal, relative image.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'Product',
+        'product_name' => 'Bridge test mug',
+        'product_image' => 'wp-content/uploads/2026/12/test-image-5.jpg',
+        'product_brand' => 'Clayworks',
+        'product_sku' => 'MUG-350',
+        'product_offer_price' => '39,90',
+        'product_offer_currency' => 'BRL',
+        'product_offer_availability' => 'in_stock',
+        'product_offer_condition' => 'new',
+    ]],
     // Builder Breadcrumbs element: RDFa BreadcrumbList, a duplicate when the SEO plugin has one.
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];

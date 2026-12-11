@@ -23,18 +23,21 @@ final class TypedNodes
     public static function build(array $elements, string $pageUrl, DateTimeZone $timezone, ?callable $absolute = null): array
     {
         $nodes = [];
-        $events = 0;
+        $count = ['Event' => 0, 'Product' => 0];
 
         foreach ($elements as $props) {
             $type = is_string($props['schema_type'] ?? null) ? $props['schema_type'] : 'Event';
+            $index = ($count[$type] ?? 0) + 1;
 
-            if ($type === 'Event') {
-                $node = EventSchema::fromProps($props, $pageUrl, $timezone, $events + 1, $absolute);
+            $node = match ($type) {
+                'Event' => EventSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
+                'Product' => ProductSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
+                default => null,
+            };
 
-                if ($node !== null) {
-                    $nodes[] = $node;
-                    $events++;
-                }
+            if ($node !== null) {
+                $nodes[] = $node;
+                $count[$type] = $index;
             }
         }
 
