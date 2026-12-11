@@ -751,3 +751,28 @@ Event.
 
 **Not covered:** no Rich Results Test on the Product yet; no Product in the Joomla fixture;
 merchant-listing extras (shipping, return policy) are left out on purpose.
+
+## Phase 3, step 6 — Rich Results Test on the Product (2026-12-11)
+
+**Method.** Same as step 3: code mode, no login. The input was the JSON-LD (6.9 KB) of "Static
+test post 14", which now holds an Event and a Product. It contains test data only (localhost:8080,
+example.test).
+
+**Result.** 5 items were detected:
+
+| Rich result | Verdict | Issues |
+|---|---|---|
+| Product snippets | **valid** | `aggregateRating`, `review` missing (optional; Google warns about them whenever only `offers` is given, as its docs say) |
+| Merchant listings | invalid | **critical:** `image` URL not valid, because it is on `localhost`; optional: `description`, `shippingDetails`, `hasMerchantReturnPolicy` missing |
+| Events | valid | same optional warnings as step 3 |
+| Article, Breadcrumbs | valid | Yoast's own nodes |
+
+**Reading.**
+
+- The only critical error comes from the test environment. A public site gives a fetchable image
+  URL, which the bridge already makes absolute. Still, the merchant-listing image needs one check
+  on a public URL (a tunnel), the step's open gap.
+- Shipping and return policy are left out on purpose: they are store-wide policies with several
+  required sub-fields each. Their natural home is the shop plugin (e.g. WooCommerce) or a
+  site-level setting, not a per-page element.
+- No ratings or reviews, as decided in step 5.
