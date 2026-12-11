@@ -2,6 +2,9 @@
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix>
+       check_schema.py <label> <url> absent
+
+"absent" asserts the page prints no ld+json block at all (the "no structured data" switch).
 
 Pass "-" as a suffix to skip that check. Checks:
 - every ld+json block parses; no two nodes share an @id; at most one WebPage and one Article;
@@ -64,7 +67,17 @@ def image_of(value: object, by_id: dict[str, dict]) -> str:
 
 
 def main() -> int:
-    label, url, page_suffix, article_suffix = sys.argv[1:5]
+    label, url = sys.argv[1:3]
+    if sys.argv[3:4] == ["absent"]:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            blocks = BLOCK.findall(response.read().decode("utf-8", "replace"))
+        result = "pass" if not blocks else "fail"
+        print(
+            f"event=seo_bridge.schema_check label={label} result={result} ld_json_blocks={len(blocks)}"
+        )
+        return 0 if not blocks else 1
+
+    page_suffix, article_suffix = sys.argv[3:5]
     nodes = nodes_of(url)
     failures = []
 

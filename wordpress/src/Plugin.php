@@ -79,7 +79,15 @@ final class Plugin
                 default => self::standalone($data),
             };
 
-            self::debug('feed', ['host' => $host, 'image' => $data->image === '' ? 'none' : $data->image]);
+            if ($data->noSchema) {
+                self::removeSchema($host);
+            }
+
+            self::debug('feed', [
+                'host' => $host,
+                'image' => $data->image === '' ? 'none' : $data->image,
+                'schema' => $data->noSchema ? 'removed' : 'kept',
+            ]);
         }
 
         return $template;
@@ -342,6 +350,22 @@ final class Plugin
             $meta = self::imageMeta($image);
             add_filter('rank_math/json_ld', static fn($graph) => is_array($graph) ? PrimaryImage::apply($graph, $image, $meta) : $graph, 120);
         }
+    }
+
+    /**
+     * Per-page switch: the page prints no JSON-LD at all. The bridge has no schema of its own on
+     * WordPress, so this only silences the SEO plugin, through each one's documented off switch.
+     * - Yoast: `wpseo_json_ld_output` returning false (Schema_Presenter prints nothing).
+     * - Rank Math: an empty `rank_math/json_ld` array (JsonLD::json_ld() returns early). It runs
+     *   last, after every other schema filter.
+     */
+    private static function removeSchema(string $host): void
+    {
+        match ($host) {
+            'yoast' => add_filter('wpseo_json_ld_output', '__return_false', PHP_INT_MAX),
+            'rankmath' => add_filter('rank_math/json_ld', static fn() => [], PHP_INT_MAX),
+            default => null,
+        };
     }
 
     /** No SEO plugin: print the minimal head tags ourselves. */

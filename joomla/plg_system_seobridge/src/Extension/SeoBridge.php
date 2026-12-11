@@ -34,15 +34,24 @@ use function YOOtheme\app;
  * the document title/description, so the head is written first (Priority::HIGH). The graph is then
  * enriched at onSchemaBeforeCompileHead with a low priority, after the core content plugin has
  * added the Article node (GraphEnricher: host values win, bridge image fills gaps).
+ * With the element's "no structured data" switch on, the core schema.org listener is removed for
+ * this request instead, so no ld+json script is printed (an emptied graph would still print one).
+ * That happens at onBeforeRender: the dispatcher iterates a snapshot of the listeners, so removing
+ * one during onBeforeCompileHead itself has no effect. By then the component has rendered, so an
+ * element in a template or in an article's own layout has been collected; one in a module renders
+ * later and can still feed the head, but not the switch.
  */
 final class SeoBridge extends CMSPlugin implements SubscriberInterface
 {
+    private const CORE_SCHEMA_PLUGIN = 'Joomla\\Plugin\\System\\Schemaorg\\Extension\\Schemaorg';
+
     private bool $booted = false;
 
     public static function getSubscribedEvents(): array
     {
         return [
             'onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL],
+            'onBeforeRender' => ['onBeforeRender', Priority::NORMAL],
             'onBeforeCompileHead' => ['onBeforeCompileHead', Priority::HIGH],
             'onSchemaBeforeCompileHead' => ['onSchemaBeforeCompileHead', Priority::LOW],
         ];
@@ -78,6 +87,27 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
         if ($data !== null) {
             $this->writeHead($data);
+        }
+    }
+
+    public function onBeforeRender(): void
+    {
+        if ($this->booted && Collector::get()?->noSchema === true) {
+            $this->removeCoreSchema();
+        }
+    }
+
+    /**
+     * Detaches the core schema.org system plugin from onBeforeCompileHead for this request.
+     */
+    private function removeCoreSchema(): void
+    {
+        $dispatcher = $this->getDispatcher();
+
+        foreach ($dispatcher->getListeners('onBeforeCompileHead') as $listener) {
+            if (is_array($listener) && is_object($listener[0]) && is_a($listener[0], self::CORE_SCHEMA_PLUGIN)) {
+                $dispatcher->removeListener('onBeforeCompileHead', $listener);
+            }
         }
     }
 

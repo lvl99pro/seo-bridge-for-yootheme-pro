@@ -86,4 +86,28 @@ final class PageSeoDataTest extends TestCase
     {
         self::assertSame('', PageSeoData::fromProps(['seo_image' => ['url' => 'x.jpg']])->image);
     }
+
+    /** @return iterable<string, array{mixed, bool}> */
+    public static function switchValues(): iterable
+    {
+        yield 'builder checkbox on' => [true, true];
+        yield 'string one' => ['1', true];
+        yield 'string true' => ['true', true];
+        yield 'off' => [false, false];
+        yield 'empty string' => ['', false];
+        yield 'array' => [['on'], false];
+    }
+
+    #[DataProvider('switchValues')]
+    public function testNoSchemaSwitchIsReadAsABoolean(mixed $raw, bool $expected): void
+    {
+        self::assertSame($expected, PageSeoData::fromProps(['seo_no_schema' => $raw])->noSchema);
+    }
+
+    public function testTheSwitchAloneIsNotEmpty(): void
+    {
+        // A page may only want its structured data removed, with no head values.
+        self::assertFalse(PageSeoData::fromProps(['seo_no_schema' => true])->isEmpty());
+        self::assertTrue(PageSeoData::fromProps(['seo_no_schema' => false])->isEmpty());
+    }
 }

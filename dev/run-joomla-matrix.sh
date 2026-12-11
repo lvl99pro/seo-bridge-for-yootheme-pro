@@ -5,6 +5,7 @@
 #      renders inside the component, before com_content sets the title: proves the deferred write.
 #   3. the core schema.org graph: bridge image on WebPage and Article, absolute URLs, no
 #      duplicate nodes; an article's own "Full article image" wins over the bridge image.
+#   4. the element's "no structured data" switch: head unchanged, no ld+json block on the page.
 # Needs: dist/ built (bin/build.sh) and deployed to plugins/system/seobridge.
 #
 # Usage: dev/run-joomla-matrix.sh [<joomla-container>]   (default: yootheme-lab-joomla-1)
@@ -17,7 +18,7 @@ rc=0
 
 fixture() {
 	docker cp "$root/dev/fixtures/$1" "$container:/tmp/$1"
-	docker exec "$container" php "/tmp/$1" | sed -n 's/.*\(article=[0-9]*\).*/\1/p'
+	docker exec "$container" php "/tmp/$1" "${@:2}" | sed -n 's/.*\(article=[0-9]*\).*/\1/p'
 }
 
 template_id="$(fixture setup-joomla.php)"
@@ -59,6 +60,12 @@ schema joomla-page-layout-schema "$base&id=${layout_id#article=}" maple.jpg mapl
 full_image "${template_id#article=}" "images/headers/raindrops.jpg"
 schema joomla-article-image-wins "$base&id=${template_id#article=}" joomla_black.png raindrops.jpg
 full_image "${template_id#article=}" ""
+
+fixture setup-joomla.php no-schema >/dev/null
+"$root/bin/check_head.py" joomla-no-schema "$base&id=${template_id#article=}" "Bridge: " "Spike teaser" \
+	"Bridge: SEO Bridge spike article" "joomla_black.png" || rc=1
+"$root/bin/check_schema.py" joomla-no-schema-json-ld "$base&id=${template_id#article=}" absent || rc=1
+fixture setup-joomla.php >/dev/null
 
 echo "event=seo_bridge.matrix host=joomla overall_rc=$rc"
 exit "$rc"

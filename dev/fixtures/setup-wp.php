@@ -1,5 +1,7 @@
 <?php
 // Sandbox fixture for the SEO Bridge spike: post 540 + a single-post template with the SEO element.
+// Argument "no-schema" turns on the element's "remove structured data" switch; run without it to restore.
+$noSchema = in_array('no-schema', $args ?? [], true);
 $img = get_posts(['post_type' => 'attachment', 'post_mime_type' => 'image', 'numberposts' => 1]);
 echo 'attachment=' . ($img ? $img[0]->ID . ' ' . wp_get_attachment_url($img[0]->ID) : 'none') . "\n";
 if ($img) {
@@ -11,7 +13,7 @@ $src = fn(array $props) => ['query' => ['name' => 'posts.singlePost'], 'props' =
 $bind = fn(string $name) => ['name' => $name, 'filters' => ['search' => '']];
 
 $elements = [
-    ['type' => 'seo_bridge', 'props' => new stdClass(), 'source' => $src([
+    ['type' => 'seo_bridge', 'props' => $noSchema ? ['seo_no_schema' => true] : new stdClass(), 'source' => $src([
         // "before" proves the head title and description come from the bridge, not the host's own default.
         'seo_title' => ['name' => 'title', 'filters' => ['search' => '', 'before' => 'Bridge: ']],
         'seo_description' => ['name' => 'excerpt', 'filters' => ['search' => '', 'before' => 'Bridge: ']],

@@ -1,5 +1,7 @@
 <?php
 // Sandbox fixture for the SEO Bridge spike (Joomla): article 1 + an article template with the SEO element.
+// Argument "no-schema" turns on the element's "remove structured data" switch; run without it to restore.
+$noSchema = in_array('no-schema', $argv, true);
 require '/var/www/html/configuration.php';
 $c = new JConfig();
 $db = new mysqli($c->host, $c->user, $c->password, $c->db);
@@ -26,7 +28,7 @@ echo "article={$articleId}\n";
 $src = fn(array $props) => ['query' => ['name' => 'article'], 'props' => $props];
 $bind = fn(string $name) => ['name' => $name, 'filters' => ['search' => '']];
 $elements = [
-    ['type' => 'seo_bridge', 'props' => new stdClass(), 'source' => $src([
+    ['type' => 'seo_bridge', 'props' => $noSchema ? ['seo_no_schema' => true] : new stdClass(), 'source' => $src([
         // "before" proves the head title comes from the bridge, not the host's own default.
         'seo_title' => ['name' => 'title', 'filters' => ['search' => '', 'before' => 'Bridge: ']],
         'seo_description' => $bind('teaser'),

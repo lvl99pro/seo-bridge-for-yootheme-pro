@@ -42,4 +42,11 @@ final class CollectorTest extends TestCase
 
         self::assertSame('Later', Collector::get()?->title);
     }
+
+    public function testSwitchOnlyElementIsCollected(): void
+    {
+        Collector::collect(['seo_no_schema' => true]);
+
+        self::assertTrue(Collector::get()?->noSchema);
+    }
 }

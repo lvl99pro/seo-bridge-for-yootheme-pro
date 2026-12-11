@@ -10,6 +10,8 @@
 #      element in the page layout feeds the head and its image is added.
 # With Yoast and Rank Math it also checks their JSON-LD graph (bin/check_schema.py): the page's
 # primary image and the article image follow og:image (bridge image, or the hand-set one).
+# Finally, with the element's "no structured data" switch on, the head keeps the bridge values and
+# the page prints no ld+json block at all.
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -100,6 +102,10 @@ for host in rankmath yoast standalone; do
 		schema "$host-explicit-wins-schema" "$url" "$featured" "$featured"
 		clear_explicit
 	fi
+
+	wp eval-file /fx/setup-wp.php no-schema >/dev/null
+	check "$host-no-schema" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
+	"$root/bin/check_schema.py" "$host-no-schema-json-ld" "$url" absent || rc=1
 done
 
 wp eval-file /fx/setup-wp.php >/dev/null

@@ -20,6 +20,14 @@ namespace Joomla\Event {
         /** @return array<string, string|array{0: string, 1?: int}> */
         public static function getSubscribedEvents(): array;
     }
+
+    interface DispatcherInterface
+    {
+        /** @return callable[] listeners of $event, sorted by priority */
+        public function getListeners(?string $event = null);
+
+        public function removeListener(string $eventName, callable $listener): void;
+    }
 }
 
 namespace Joomla\CMS\Document {
@@ -61,12 +69,19 @@ namespace Joomla\CMS\Application {
 
 namespace Joomla\CMS\Plugin {
     use Joomla\CMS\Application\CMSApplicationInterface;
+    use Joomla\Event\DispatcherInterface;
 
     abstract class CMSPlugin
     {
         protected function getApplication(): ?CMSApplicationInterface
         {
             return null;
+        }
+
+        /** Real one (DispatcherAwareTrait) throws when unset; plugins always get one. */
+        public function getDispatcher(): DispatcherInterface
+        {
+            throw new \UnexpectedValueException('stub');
         }
     }
 }

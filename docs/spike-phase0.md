@@ -404,3 +404,57 @@ crashed a PHPStan worker once the new class was added.
 - Rank Math's per-post Schema Generator entries (custom Article/Product schema saved on the post).
 - Yoast/Rank Math schema on archives, categories and the home page; only singular posts and pages.
 - Rich Results Test / validator.schema.org (needs the public internet).
+
+## Phase 1, step 8 — per-page "no structured data" switch (2026-12-11)
+
+The plan names the switch but not its scope. Chosen meaning: **the page prints no JSON-LD at all**,
+the SEO plugin's included. Use it when another tool outputs the schema, or when a page must have
+none. Head values (title, description, image) are unaffected.
+
+**UI:** a checkbox "Structured data — Remove all structured data (JSON-LD) from this page" in the
+SEO element's Content tab (`seo_no_schema`). `PageSeoData::$noSchema` reads it as a boolean
+(builder `true`, `"1"`, `"true"`; arrays and other values are off). An element with only the switch
+on still counts as collected.
+
+**Per host**, each through its own documented off switch:
+
+| Host | How |
+|---|---|
+| Yoast | `wpseo_json_ld_output` returns `false` → `Schema_Presenter` prints nothing |
+| Rank Math | `rank_math/json_ld` returns `[]` at `PHP_INT_MAX` → `JsonLD::json_ld()` returns early |
+| WordPress standalone | nothing to do: the bridge prints no schema |
+| Joomla core | the schema.org system plugin's `onBeforeCompileHead` listener is removed for the request |
+
+**Joomla gotcha.** Removing that listener inside `onBeforeCompileHead` does nothing: the dispatcher
+iterates a snapshot of the listeners. Emptying the graph is not enough either, because Joomla still
+prints `{"@context":…,"@graph":[]}`. The bridge therefore removes the listener at `onBeforeRender`.
+By then the component has rendered, so an element in a template or in an article's own layout has
+been collected. **Limit:** an SEO element placed in a module renders later. It still feeds the head,
+but its switch comes too late.
+
+**Evidence:** `bin/check_schema.py <label> <url> absent` asserts that the page has no ld+json block.
+
+```
+event=seo_bridge.check label=rankmath-no-schema result=pass
+event=seo_bridge.schema_check label=rankmath-no-schema-json-ld result=pass ld_json_blocks=0
+event=seo_bridge.check label=yoast-no-schema result=pass
+event=seo_bridge.schema_check label=yoast-no-schema-json-ld result=pass ld_json_blocks=0
+event=seo_bridge.check label=standalone-no-schema result=pass
+event=seo_bridge.schema_check label=standalone-no-schema-json-ld result=pass ld_json_blocks=0
+event=seo_bridge.matrix overall_rc=0               (WP: 26 checks)
+event=seo_bridge.check label=joomla-no-schema result=pass
+event=seo_bridge.schema_check label=joomla-no-schema-json-ld result=pass ld_json_blocks=0
+event=seo_bridge.matrix host=joomla overall_rc=0   (Joomla: 7 checks)
+```
+
+The first Joomla attempt (removal during `onBeforeCompileHead`) failed this check with
+`ld_json_blocks=1`, which also shows that the check discriminates. After each matrix run the
+fixtures are restored, and both sites print their graph again (re-checked). PHPUnit: 45 tests.
+
+**Not covered:**
+- The checkbox was not exercised through the builder UI. The fixture writes the same prop the
+  field stores.
+- The theme's own JSON-LD. YOOtheme's Joomla breadcrumbs template prints a BreadcrumbList
+  `ld+json` (`templates/yootheme/templates/breadcrumbs.php`). The switch does not remove it; that
+  belongs to the plan's "theme duplicate suppression" item. No such block was on the tested pages.
+- Other Joomla schema extensions, and SEO plugins beyond Yoast/Rank Math.

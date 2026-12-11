@@ -14,6 +14,7 @@ final class PageSeoData
         public readonly string $title = '',
         public readonly string $description = '',
         public readonly string $image = '',
+        public readonly bool $noSchema = false,
     ) {
     }
 
@@ -28,12 +29,14 @@ final class PageSeoData
             self::text($props['seo_title'] ?? ''),
             self::text($props['seo_description'] ?? '', 300),
             is_scalar($props['seo_image'] ?? null) ? trim((string) $props['seo_image']) : '',
+            // Builder checkboxes store true; accept the usual scalar spellings, nothing else.
+            is_scalar($props['seo_no_schema'] ?? null) && filter_var($props['seo_no_schema'], FILTER_VALIDATE_BOOL),
         );
     }
 
     public function isEmpty(): bool
     {
-        return $this->title === '' && $this->description === '' && $this->image === '';
+        return $this->title === '' && $this->description === '' && $this->image === '' && !$this->noSchema;
     }
 
     /** Block-level tags and <br> separate words: they become a space before tags are stripped. */

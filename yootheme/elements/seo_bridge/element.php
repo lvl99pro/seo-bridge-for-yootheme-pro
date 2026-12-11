@@ -38,6 +38,12 @@ return [
             'description' => 'Image for Open Graph and Twitter cards.',
             'source' => true,
         ],
+        'seo_no_schema' => [
+            'label' => 'Structured data',
+            'type' => 'checkbox',
+            'text' => 'Remove all structured data (JSON-LD) from this page',
+            'description' => 'Also removes the SEO plugin\'s schema. Use it when another tool outputs the schema, or the page must have none.',
+        ],
         'name' => '${builder.name}',
         'source' => '${builder.source}',
         'status' => '${builder.status}',
@@ -46,7 +52,7 @@ return [
         'default' => [
             'type' => 'tabs',
             'fields' => [
-                ['title' => 'Content', 'fields' => ['seo_title', 'seo_description', 'seo_image']],
+                ['title' => 'Content', 'fields' => ['seo_title', 'seo_description', 'seo_image', 'seo_no_schema']],
                 '${builder.advanced}',
             ],
         ],
