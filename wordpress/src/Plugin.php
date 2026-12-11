@@ -93,12 +93,19 @@ final class Plugin
             }
         }
 
+        $errors = [];
         $typed = $data?->noSchema === true || Collector::schema() === [] ? [] : TypedNodes::build(
             Collector::schema(),
             self::pageUrl(),
             wp_timezone(),
             static fn(string $path): string => (string) Url::to($path, [], is_ssl()),
+            $errors,
         );
+
+        // A Schema element that failed is skipped; someone must look at its values.
+        foreach ($errors as $error) {
+            error_log('event=seo_bridge.schema_error level=ERROR url=' . self::pageUrl() . ' error=' . json_encode($error));
+        }
 
         if ($typed !== []) {
             self::addTypedNodes($host, $typed);
@@ -133,10 +140,12 @@ final class Plugin
             default => add_action('wp_head', static function () use ($nodes): void {
                 $json = json_encode(
                     ['@context' => 'https://schema.org', '@graph' => $nodes],
-                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP,
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE,
                 );
 
-                if ($json !== false) {
+                if ($json === false) {
+                    error_log('event=seo_bridge.schema_error level=ERROR error=' . json_encode(json_last_error_msg()));
+                } else {
                     echo '<script type="application/ld+json" class="seo-bridge-schema">' . $json . "</script>\n";
                 }
             }, 5),
@@ -148,7 +157,16 @@ final class Plugin
     {
         $permalink = is_singular() ? get_permalink() : false;
 
-        return is_string($permalink) && $permalink !== '' ? $permalink : home_url(self::requestPath());
+        if (is_string($permalink) && $permalink !== '') {
+            return $permalink;
+        }
+
+        // The request path already holds a subdirectory install's base ("/blog/events/"), so it
+        // goes on the site's origin, not on home_url() ("…/blog" + "/blog/events/").
+        $home = wp_parse_url(home_url());
+        $origin = ($home['scheme'] ?? 'https') . '://' . ($home['host'] ?? '') . (isset($home['port']) ? ':' . $home['port'] : '');
+
+        return $origin . self::requestPath();
     }
 
     private static function requestPath(): string

@@ -152,6 +152,21 @@ final class EventSchemaTest extends TestCase
         self::assertSame(['@type' => 'PerformingGroup', 'name' => 'City Orchestra'], $node['performer'] ?? null);
     }
 
+    public function testPriceWithoutAValidCurrencyIsDropped(): void
+    {
+        $node = self::node(['event_offer_url' => 'https://example.test/t', 'event_offer_price' => '10', 'event_offer_currency' => 'R$'] + self::minimal());
+
+        self::assertSame(['@type' => 'Offer', 'url' => 'https://example.test/t'], $node['offers'] ?? null);
+    }
+
+    public function testAllDayEventKeepsDates(): void
+    {
+        $node = self::node(['event_start' => '2027-03-20', 'event_end' => '2027-03-22'] + self::minimal());
+
+        self::assertSame('2027-03-20', $node['startDate'] ?? null);
+        self::assertSame('2027-03-22', $node['endDate'] ?? null);
+    }
+
     public function testEndBeforeStartIsDropped(): void
     {
         $node = self::node(['event_end' => '2027-03-19 10:00'] + self::minimal());

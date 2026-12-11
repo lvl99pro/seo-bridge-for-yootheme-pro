@@ -2,10 +2,12 @@
 // Sandbox fixture for the SEO Bridge spike: post 540 + a single-post template with the SEO element.
 // Argument "no-schema" turns on the element's "remove structured data" switch; run without it to restore.
 $noSchema = in_array('no-schema', $args ?? [], true);
-$img = get_posts(['post_type' => 'attachment', 'post_mime_type' => 'image', 'numberposts' => 1]);
-echo 'attachment=' . ($img ? $img[0]->ID . ' ' . wp_get_attachment_url($img[0]->ID) : 'none') . "\n";
-if ($img) {
-    set_post_thumbnail(540, $img[0]->ID);
+// Featured image: attachment 526 (test-image-6.jpg), the one dev/run-wp-matrix.sh expects. Picking
+// "the newest image" was flaky: 525 and 526 share the same post_date, so the order was a DB tie.
+$featuredId = 526;
+echo 'attachment=' . (wp_get_attachment_url($featuredId) ?: 'missing') . "\n";
+if (wp_get_attachment_url($featuredId)) {
+    set_post_thumbnail(540, $featuredId);
 }
 wp_update_post(['ID' => 540, 'post_excerpt' => 'Spike excerpt: this <b>teaser</b> should become the meta description.']);
 

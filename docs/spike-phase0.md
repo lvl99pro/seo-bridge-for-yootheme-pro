@@ -934,3 +934,77 @@ test post 14", with an Event, a Product, a Bakery and a YouTube video (a public 
 
 With this, all four types the Schema element offers (Event, Product, LocalBusiness,
 VideoObject) passed Google's Rich Results Test.
+
+## Phase 3, step 12 — independent review and hardening (2026-12-11)
+
+**Method.** A fresh reviewer got the phase 3 diff (`ccd5a07^..HEAD`, core and adapters) and the
+intended rules, without this log's conclusions. It worked read-only and reported 12 findings. Each
+one was checked against the code (and, for the host printers, against the Yoast / Rank Math
+sources in the sandbox) before being fixed.
+
+| # | Finding | Status | Fix |
+|---|---|---|---|
+| 1 | Video duration `99999999999999999999:00` overflows to a float; `intdiv()` throws a TypeError and the page fatals | confirmed | the first part takes at most 6 digits, the others `[0-5]\d`. In addition, `TypedNodes::build` catches per element: a throwing element is skipped, the others still build, and the error comes back in `$errors`, which both adapters log as `event=seo_bridge.schema_error level=ERROR` |
+| 2 | URLs skip `Text::plain`, so `https://x/"…</script><script>…` was accepted | confirmed in part | Yoast escapes `/`, so it was safe. Rank Math prints with `JSON_UNESCAPED_SLASHES` and was only saved by `wp_kses_post_deep`, which is fragile. `Fields::url` now percent-encodes spaces and non-ASCII, rejects `< > " ' \ ` and the backtick, and requires a host and `FILTER_VALIDATE_URL` |
+| 3 | Only the start of a date was checked: `2026-02-31` rolled over to `03-03`, and `2026-12-11 +1 week` was accepted | confirmed | the whole value must match `YYYY-MM-DD[ HH:MM[:SS]][offset]`, plus `checkdate()` |
+| 4 | A date with no time became midnight (`…T00:00:00-03:00`) | confirmed | `Fields::iso`: a date stays a date (all-day events, upload dates) |
+| 5 | Event Offer with a price but an invalid currency kept the `price` | confirmed | price and currency are kept as a pair, or both dropped |
+| 6 | `is_numeric` accepted `1e3` as a price | confirmed | `^\d+(\.\d+)?$` |
+| 7 | WP non-singular page URL in a subdirectory install: `home_url('/blog/events/')` gave `…/blog/blog/events/` | confirmed by reading | origin of `home_url()` + request path |
+| 8 | Joomla `@id` / url fallbacks carried `utm_*`, `fbclid`… | confirmed | `Fields::withoutTracking` in `TypedNodes::build` (both CMSs) |
+| 9 | `0:75` was accepted as a duration; `Mo - Fr` and `9:00` were dropped as hours | confirmed | stricter duration; spaced day ranges and one-digit hours are accepted (output padded to `09:00`) |
+| 10 | `Text::plain("Promo <10%")` cut the text at the bare `<` | confirmed | `strip_tags` runs only when a real tag is present |
+| 11 | A host business typed `["Organization","Place","AutoDealer"]` was not recognised, so it was duplicated | plausible, fixed | a top-level `Place` counts as a business |
+| 12 | Invalid UTF-8 made `json_encode` return false and drop the whole graph silently | plausible, fixed | `JSON_INVALID_UTF8_SUBSTITUTE`, plus an ERROR log when encoding fails |
+
+**Regression tests:** `FieldsTest` covers dates, URLs (including the script breakout), prices,
+tracking parameters, the bare `<`, and the per-element error path. There are also Event cases
+(a price without a currency, an all-day event), Video durations (`0:75`, overflow), spaced hours,
+and the host `Place` dedup.
+
+**Found while re-running:** a flaky fixture, not caused by this change. `setup-wp.php` set "the
+newest image" as the featured image, but attachments 525 and 526 share the same `post_date`, so
+the pick was a database tie. Once it picked 525, all three hosts failed the image checks. The
+fixture now pins attachment 526, which the matrix expects.
+
+**Evidence:**
+
+- PHPUnit 145/145;
+- PHPStan max: 0 errors;
+- WP matrix 34/34; Joomla matrix pass;
+- a Joomla article requested with `&utm_source=x&fbclid=y` prints `@id` and Offer url without
+  them.
+
+**Not covered:** #7 on a real subdirectory install (the sandbox runs at the root); the adapters
+have no unit tests (they are covered only by the matrices).
+
+## Phase 3 — summary (2026-12-11)
+
+The **Schema** element (group *System*) emits typed schema.org nodes. They are merged into the
+SEO plugin's graph (Yoast, Rank Math, Joomla core) and linked to its page node, or printed on their
+own when no SEO plugin is active.
+
+| Type | Required (else no node) | Notable | Google Rich Results Test |
+|---|---|---|---|
+| Event | name, start date, location (street/city or online URL) | status, attendance, Offer with availability / on-sale date | valid |
+| Product | name, price, currency | brand, SKU, GTIN, availability, condition; no ratings | snippet valid; merchant listing blocked only by the `localhost` image |
+| LocalBusiness | name, street or city | 25 subtypes, typed opening hours, geo (5+ decimals); a host business with the same name wins | valid (also counted as Organization) |
+| VideoObject | name, upload date, thumbnail | one URL field: YouTube (thumbnail derived) / Vimeo / file; durations like `4:35` | valid |
+
+Shared rules:
+
+- fields accept dynamic content;
+- an invalid optional value is dropped on its own; a missing required one drops the node;
+- every URL is absolute and script-safe;
+- one failing element is logged and skipped.
+
+Tests: 145 unit tests; the WP matrix (Rank Math, Yoast, standalone) and the Joomla matrix (core
+schemaorg on and off) check every type with `bin/check_schema.py`.
+
+Open items:
+
+- the merchant-listing image on a public URL (needs a tunnel);
+- the live host dedup (needs a host configured with a business);
+- key moments for videos;
+- the Joomla builder UI (fixture-only);
+- YOOtheme 5.1, once it is released.

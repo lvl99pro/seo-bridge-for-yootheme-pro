@@ -30,7 +30,7 @@ final class VideoSchemaTest extends TestCase
             '@id' => self::PAGE . '#video',
             'name' => 'Studio tour',
             'thumbnailUrl' => ['https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'],
-            'uploadDate' => '2026-11-02T00:00:00-03:00',
+            'uploadDate' => '2026-11-02',
             'embedUrl' => 'https://www.youtube.com/embed/dQw4w9WgXcQ',
         ], self::node(['video_name' => 'Studio tour', 'video_upload_date' => '2026-11-02', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ?t=5']));
     }
@@ -52,7 +52,7 @@ final class VideoSchemaTest extends TestCase
         self::assertArrayNotHasKey('embedUrl', $node);
         self::assertSame('A walk through.', $node['description'] ?? null);
         self::assertSame('PT4M35S', $node['duration'] ?? null);
-        self::assertSame('2027-11-02T00:00:00-03:00', $node['expires'] ?? null);
+        self::assertSame('2027-11-02', $node['expires'] ?? null);
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
@@ -102,6 +102,8 @@ final class VideoSchemaTest extends TestCase
         yield 'seconds' => ['95', 'PT1M35S'];
         yield 'iso kept' => ['pt30m5s', 'PT30M5S'];
         yield 'zero' => ['0:00', null];
+        yield 'seconds over 59' => ['0:75', null];
+        yield 'overflow' => ['99999999999999999999:00', null];
         yield 'text' => ['about 5 min', null];
         yield 'bad iso' => ['PT', null];
         yield 'empty' => ['', null];

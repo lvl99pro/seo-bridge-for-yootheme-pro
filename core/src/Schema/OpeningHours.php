@@ -29,7 +29,7 @@ final class OpeningHours
         'Su' => 'Sunday',
     ];
 
-    private const TIME = '([01]\d|2[0-3]):([0-5]\d)';
+    private const TIME = '([01]?\d|2[0-3]):([0-5]\d)';
 
     /** @return list<array{'@type': string, dayOfWeek: list<string>, opens: string, closes: string}> */
     public static function parse(mixed $text): array
@@ -40,7 +40,8 @@ final class OpeningHours
         foreach ($lines ?: [] as $line) {
             $line = trim($line);
 
-            if (!preg_match('/^([A-Za-z,\-\s]+?)\s+(.+)$/', $line, $m) || ($days = self::days($m[1])) === null) {
+            // Days, then hours: the hours start at the first digit or at "closed".
+            if (!preg_match('/^([A-Za-z][A-Za-z,\-\s]*?)\s*(\d.*|closed)$/i', $line, $m) || ($days = self::days($m[1])) === null) {
                 continue;
             }
 
@@ -105,8 +106,8 @@ final class OpeningHours
                 return null;
             }
 
-            $opens = "{$m[1]}:{$m[2]}";
-            $closes = "{$m[3]}:{$m[4]}";
+            $opens = sprintf('%02d:%s', $m[1], $m[2]);
+            $closes = sprintf('%02d:%s', $m[3], $m[4]);
 
             if ($opens === $closes) {
                 return null; // reads as "closed"; ambiguous when typed as hours

@@ -15,6 +15,8 @@ use Throwable;
 final class Fields
 {
     /** Google's availability values; short names map to https://schema.org/… URLs. */
+    private const DATE = '/^(\d{4})-(\d{2})-(\d{2})(?:[ T]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/';
+
     private const AVAILABILITY = [
         'in_stock' => 'InStock',
         'out_of_stock' => 'OutOfStock',
@@ -25,12 +27,16 @@ final class Fields
         'discontinued' => 'Discontinued',
     ];
 
+    /**
+     * The whole value must be a real date: YYYY-MM-DD, optionally a time (HH:MM[:SS]) and an
+     * offset. Impossible dates (2026-02-31) and relative text ("2026-12-11 +1 week") are rejected
+     * instead of being rolled over by PHP.
+     */
     public static function date(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
     {
         $value = is_scalar($value) ? trim((string) $value) : '';
 
-        // Free text such as "next friday" parses in PHP but is not a date anybody wrote down.
-        if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}/', $value)) {
+        if (!preg_match(self::DATE, $value, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
             return null;
         }
 
@@ -41,7 +47,30 @@ final class Fields
         }
     }
 
-    /** @param (callable(string): string)|null $absolute */
+    /** ISO 8601 for output: a date stays a date (all-day), a date with a time gets its offset. */
+    public static function iso(mixed $value, DateTimeZone $timezone): ?string
+    {
+        $date = self::date($value, $timezone);
+
+        if ($date === null) {
+            return null;
+        }
+
+        return self::hasTime($value) ? $date->format('c') : $date->format('Y-m-d');
+    }
+
+    public static function hasTime(mixed $value): bool
+    {
+        return is_scalar($value) && preg_match(self::DATE, trim((string) $value), $m) === 1 && ($m[4] ?? '') !== '';
+    }
+
+    /**
+     * An absolute http(s) URL, safe to print in any JSON-LD block: spaces and non-ASCII are
+     * percent-encoded; quotes, angle brackets, backslashes and backticks reject the URL, so no
+     * value can close the <script> element even where a host prints JSON with unescaped slashes.
+     *
+     * @param (callable(string): string)|null $absolute
+     */
     public static function url(mixed $value, ?callable $absolute): string
     {
         $value = is_scalar($value) ? trim((string) $value) : '';
@@ -50,7 +79,29 @@ final class Fields
             $value = $absolute($value);
         }
 
-        return preg_match('#^https?://\S+$#i', $value) ? $value : '';
+        $value = (string) preg_replace_callback('/[^\x21-\x7E]/', static fn(array $m): string => rawurlencode($m[0]), $value);
+
+        if (!preg_match('~^https?://[^/?#]+~i', $value) || preg_match('/[<>"\'\\\\`]/', $value)) {
+            return '';
+        }
+
+        return filter_var($value, FILTER_VALIDATE_URL) !== false ? $value : '';
+    }
+
+    /** Tracking parameters carry no meaning for an entity URL and must not leak into the markup. */
+    public static function withoutTracking(string $url): string
+    {
+        $parts = explode('?', $url, 2);
+
+        if (count($parts) < 2) {
+            return $url;
+        }
+
+        $query = (string) strtok($parts[1], '#');
+        $fragment = str_contains($parts[1], '#') ? substr($parts[1], strpos($parts[1], '#') + 1) : null;
+        $kept = array_filter(explode('&', $query), static fn(string $pair): bool => $pair !== '' && !preg_match('/^(utm_[^=]*|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|_ga|_gl)(=|$)/i', $pair));
+
+        return $parts[0] . ($kept !== [] ? '?' . implode('&', $kept) : '') . ($fragment !== null ? "#{$fragment}" : '');
     }
 
     /** @param array<string, string> $choices */
@@ -59,12 +110,13 @@ final class Fields
         return is_string($value) && isset($choices[$value]) ? $value : $default;
     }
 
-    /** A non-negative number with a dot decimal ("45,50" → "45.50"); no symbols or separators. */
+    /** A non-negative number with a dot decimal ("45,50" → "45.50"). */
     public static function price(mixed $value): ?string
     {
         $price = is_scalar($value) ? str_replace(',', '.', trim((string) $value)) : '';
 
-        return is_numeric($price) && (float) $price >= 0 ? $price : null;
+        // Digits with an optional decimal part: no sign, exponent ("1e3"), symbol or separator.
+        return preg_match('/^\d+(\.\d+)?$/', $price) ? $price : null;
     }
 
     /** ISO 4217 code, upper-cased. */

@@ -44,7 +44,7 @@ final class VideoSchema
             '@id' => strtok($pageUrl, '#') . ($index > 1 ? "#video-{$index}" : '#video'),
             'name' => $name,
             'thumbnailUrl' => [$thumbnail],
-            'uploadDate' => $uploaded->format('c'),
+            'uploadDate' => (string) Fields::iso($props['video_upload_date'] ?? null, $timezone),
         ];
 
         $description = Text::plain($props['video_description'] ?? '', 5000);
@@ -67,7 +67,7 @@ final class VideoSchema
 
         // Only for videos that expire: a past date removes the video from results.
         if (($expires = Fields::date($props['video_expires'] ?? null, $timezone)) !== null && $expires > $uploaded) {
-            $node['expires'] = $expires->format('c');
+            $node['expires'] = (string) Fields::iso($props['video_expires'] ?? null, $timezone);
         }
 
         return $node;
@@ -109,8 +109,9 @@ final class VideoSchema
             return $value;
         }
 
-        // [[h:]m:]s — the first part may be any size ("95" seconds), the others two digits.
-        if (!preg_match('/^\d+(:\d{1,2}){0,2}$/', $value)) {
+        // [[h:]m:]s — the first part up to 6 digits ("95" seconds; no int overflow), the others
+        // two digits below 60 ("0:75" is a typo, not 1:15).
+        if (!preg_match('/^\d{1,6}(:[0-5]\d){0,2}$/', $value)) {
             return null;
         }
 

@@ -21,7 +21,7 @@ final class Text
         $html = (string) preg_replace(self::BLOCK_TAG, ' ', (string) $value);
 
         // Strip, decode, strip again: escaped markup (&lt;b&gt;) must not come back as a tag.
-        $text = strip_tags(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $text = self::stripTags(html_entity_decode(self::stripTags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 
         if ($max > 0 && mb_strlen($text) > $max) {
@@ -29,5 +29,11 @@ final class Text
         }
 
         return $text;
+    }
+
+    /** strip_tags only when there is a tag: a bare "<" ("Promo <10%") would cut the rest. */
+    private static function stripTags(string $text): string
+    {
+        return preg_match('#<[a-z/!?]#i', $text) ? strip_tags($text) : $text;
     }
 }

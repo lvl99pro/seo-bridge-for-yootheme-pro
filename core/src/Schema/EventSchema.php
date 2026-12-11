@@ -55,13 +55,13 @@ final class EventSchema
             '@type' => 'Event',
             '@id' => strtok($pageUrl, '#') . ($index > 1 ? "#event-{$index}" : '#event'),
             'name' => $name,
-            'startDate' => $start->format('c'),
+            'startDate' => (string) Fields::iso($props['event_start'] ?? null, $timezone),
         ];
 
         $end = Fields::date($props['event_end'] ?? null, $timezone);
 
         if ($end !== null && $end >= $start) {
-            $node['endDate'] = $end->format('c');
+            $node['endDate'] = (string) Fields::iso($props['event_end'] ?? null, $timezone);
         }
 
         $description = Text::plain($props['event_description'] ?? '', 5000);
@@ -145,14 +145,22 @@ final class EventSchema
             return null;
         }
 
+        // A price means nothing without its currency: both or neither.
+        $price = Fields::price($props['event_offer_price'] ?? null);
+        $currency = Fields::currency($props['event_offer_currency'] ?? null);
+
+        if ($price === null || $currency === null) {
+            $price = $currency = null;
+        }
+
         $offer = array_filter([
             '@type' => 'Offer',
             'url' => $url,
-            'price' => Fields::price($props['event_offer_price'] ?? null),
-            'priceCurrency' => Fields::currency($props['event_offer_currency'] ?? null),
+            'price' => $price,
+            'priceCurrency' => $currency,
             'availability' => Fields::availability($props['event_offer_availability'] ?? null),
             // When tickets go on sale.
-            'validFrom' => Fields::date($props['event_offer_valid_from'] ?? null, $timezone)?->format('c'),
+            'validFrom' => Fields::iso($props['event_offer_valid_from'] ?? null, $timezone),
         ], static fn(?string $v): bool => $v !== null);
 
         return $offer;

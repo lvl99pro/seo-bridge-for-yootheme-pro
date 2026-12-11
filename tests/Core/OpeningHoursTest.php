@@ -43,6 +43,11 @@ final class OpeningHoursTest extends TestCase
         ], self::flat("Su closed; Mo-Su 24h; Sa 22:00-03:00"));
     }
 
+    public function testSpacedRangesAndOneDigitHours(): void
+    {
+        self::assertSame([[['Monday', 'Tuesday', 'Wednesday'], '09:00', '18:00']], self::flat('Mo - We 9:00-18:00'));
+    }
+
     public function testBadLinesAreDroppedOthersKept(): void
     {
         self::assertSame([[['Friday'], '09:00', '17:00']], self::flat("Xx 09:00-10:00\nMo 25:00-26:00\nTu 9-5\nWe 10:00-10:00\nMo-Tu-We 09:00-10:00\nFr 09:00-17:00"));

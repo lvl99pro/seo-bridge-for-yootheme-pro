@@ -127,7 +127,13 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         $pageUrl = Uri::getInstance()->toString(['scheme', 'host', 'port', 'path', 'query']);
-        $this->typed = TypedNodes::build(Collector::schema(), $pageUrl, $timezone, fn(string $path): string => $this->absoluteImage($path));
+        $errors = [];
+        $this->typed = TypedNodes::build(Collector::schema(), $pageUrl, $timezone, fn(string $path): string => $this->absoluteImage($path), $errors);
+
+        // A Schema element that failed is skipped; someone must look at its values.
+        foreach ($errors as $error) {
+            error_log('event=seo_bridge.schema_error level=ERROR url=' . $pageUrl . ' error=' . json_encode($error));
+        }
 
         if ($this->typed === []) {
             return;
@@ -135,10 +141,12 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
         $json = json_encode(
             ['@context' => 'https://schema.org', '@graph' => $this->typed],
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE,
         );
 
-        if ($json !== false) {
+        if ($json === false) {
+            error_log('event=seo_bridge.schema_error level=ERROR url=' . $pageUrl . ' error=' . json_encode(json_last_error_msg()));
+        } else {
             $document->getWebAssetManager()->addInline('script', $json, ['name' => self::TYPED_ASSET], ['type' => 'application/ld+json']);
         }
     }

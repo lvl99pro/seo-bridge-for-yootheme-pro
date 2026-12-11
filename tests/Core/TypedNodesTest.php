@@ -45,6 +45,13 @@ final class TypedNodesTest extends TestCase
         self::assertSame(['b2', 'e1'], array_column(array_slice(TypedNodes::merge($graph, $ours), 2), '@id'));
     }
 
+    public function testHostPlaceWithASubtypeOutsideOurListWins(): void
+    {
+        $graph = [['@type' => ['Organization', 'Place', 'AutoDealer'], 'name' => 'Car Corner']];
+
+        self::assertSame($graph, TypedNodes::merge($graph, [['@type' => 'AutoRepair', '@id' => 'b1', 'name' => 'Car Corner']]));
+    }
+
     public function testUnknownTypeIsIgnored(): void
     {
         self::assertSame([], TypedNodes::build([['schema_type' => 'Recipe'] + self::event('A')], self::PAGE, new DateTimeZone('UTC')));
