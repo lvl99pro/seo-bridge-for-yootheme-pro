@@ -7,6 +7,7 @@ namespace Joomla\Plugin\System\SeoBridge\Extension;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Event\Priority;
@@ -53,6 +54,22 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         Collector::listen(fn(PageSeoData $data) => $this->writeHead($data));
     }
 
+    /**
+     * Applies the global "Site Name in Page Titles" setting, as Joomla's HtmlView does,
+     * so the bridge replaces only the page part of the title.
+     */
+    private function withSiteName(string $title): string
+    {
+        $app = $this->getApplication();
+        $siteName = (string) $app->get('sitename');
+
+        return match ((int) $app->get('sitename_pagetitles', 0)) {
+            1 => Text::sprintf('JPAGETITLE', $siteName, $title),
+            2 => Text::sprintf('JPAGETITLE', $title, $siteName),
+            default => $title,
+        };
+    }
+
     private function writeHead(PageSeoData $data): void
     {
         $document = $this->getApplication()->getDocument();
@@ -62,7 +79,7 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         if ($data->title !== '') {
-            $document->setTitle($data->title);
+            $document->setTitle($this->withSiteName($data->title));
             $document->setMetaData('og:title', $data->title, 'property');
         }
 

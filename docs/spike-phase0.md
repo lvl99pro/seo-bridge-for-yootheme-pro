@@ -102,3 +102,34 @@ Lint: `php -l` on every PHP file, `shellcheck bin/build.sh`, `ruff check bin/che
   - Plugin installed and enabled.
   - Template `seobridge1` and article 2 added.
   - Article 1's introtext and images were overwritten by the first fixture run; its original content was not saved. Its title was restored.
+
+## Phase 1, step 1 — title template respected (2026-12-10)
+
+**Rule now applied: what the user set explicitly in the host wins; the bridge fills gaps.**
+
+| Host | Title | Description / image |
+|---|---|---|
+| Yoast | only the `%%title%%` variable is replaced (`wpseo_replacements`, current object only), so Yoast's separator, site name and per-post SEO title stay in charge | `wpseo_metadesc`, `wpseo_opengraph_desc`, `wpseo_opengraph_image` and `wpseo_twitter_image` are filled only when Yoast has no value |
+| WordPress, no SEO plugin | `document_title_parts['title']` only; WordPress keeps its separator and site name | printed by the bridge |
+| Joomla | the global "Site Name in Page Titles" setting is applied (`JPAGETITLE`), as Joomla's HtmlView does | written by the bridge |
+
+**Evidence.** The fixtures bind the title with YOOtheme's `before` filter (`Bridge: `), so a
+bridge-supplied title can be told apart from the host's default. `check_head.py` now takes the
+exact expected `<title>`:
+
+```
+event=seo_bridge.check label=wp-yoast result=pass           # "Bridge: Static test post 14 - YOOtheme Lab"
+event=seo_bridge.check label=wp-standalone result=pass      # "Bridge: Static test post 14 &#8211; YOOtheme Lab"
+event=seo_bridge.check label=joomla-standalone result=pass  # "Bridge: SEO Bridge spike article"
+overall_rc=0
+```
+
+**Explicit Yoast values win.** Post 540 was given a Yoast SEO title and a meta description by hand,
+then fetched; the meta was removed afterwards:
+- `<title>` = "Custom SEO title - YOOtheme Lab"
+- description = "Description written by hand in Yoast."
+- `og:title` and `og:description` follow the same values.
+
+**Not tested:**
+- Joomla with "Site Name in Page Titles" set to Before or After. The sandbox uses the default, None.
+- A Joomla menu item with its own "Browser Page Title": the bridge currently overrides it.

@@ -132,23 +132,42 @@ final class Plugin
         return $data->image === '' ? '' : (string) Url::to($data->image, [], is_ssl());
     }
 
-    /** Hands the values to Yoast through its public filters; Yoast keeps rendering the head. */
+    /**
+     * Hands the values to Yoast through its public filters; Yoast keeps rendering the head.
+     *
+     * Rule: what the user set explicitly in Yoast wins; the bridge only fills gaps.
+     * - Title: only the `%%title%%` variable is replaced, so Yoast's title template
+     *   (separator, site name, a custom per-post SEO title) stays in charge.
+     * - Description and images: used only when Yoast has no value of its own.
+     * Twitter title/description are left alone: X falls back to the og:* values.
+     */
     private static function feedYoast(PageSeoData $data): void
     {
-        $text = static fn(string $value) => static fn($current) => $value !== '' ? $value : $current;
+        $fillEmpty = static fn(string $value) => static fn($current) => (string) $current === '' ? $value : $current;
 
-        add_filter('wpseo_title', $text($data->title), 20);
-        add_filter('wpseo_opengraph_title', $text($data->title), 20);
-        add_filter('wpseo_twitter_title', $text($data->title), 20);
-        add_filter('wpseo_metadesc', $text($data->description), 20);
-        add_filter('wpseo_opengraph_desc', $text($data->description), 20);
-        add_filter('wpseo_twitter_description', $text($data->description), 20);
+        if ($data->title !== '') {
+            add_filter('wpseo_replacements', static function ($replacements, $args) use ($data) {
+                // Only for the page being rendered: replacement vars also run for other objects.
+                $isCurrent = (int) ($args->ID ?? 0) === (int) get_queried_object_id();
+
+                if ($isCurrent && is_array($replacements) && array_key_exists('%%title%%', $replacements)) {
+                    $replacements['%%title%%'] = $data->title;
+                }
+
+                return $replacements;
+            }, 20, 2);
+        }
+
+        if ($data->description !== '') {
+            add_filter('wpseo_metadesc', $fillEmpty($data->description), 20);
+            add_filter('wpseo_opengraph_desc', $fillEmpty($data->description), 20);
+        }
 
         $image = self::imageUrl($data);
 
         if ($image !== '') {
-            add_filter('wpseo_opengraph_image', $text($image), 20);
-            add_filter('wpseo_twitter_image', $text($image), 20);
+            add_filter('wpseo_opengraph_image', $fillEmpty($image), 20);
+            add_filter('wpseo_twitter_image', $fillEmpty($image), 20);
         }
     }
 
@@ -156,7 +175,12 @@ final class Plugin
     private static function standalone(PageSeoData $data): void
     {
         if ($data->title !== '') {
-            add_filter('pre_get_document_title', static fn() => $data->title, 20);
+            // Replace only the title part: WordPress keeps its separator and site name.
+            add_filter('document_title_parts', static function (array $parts) use ($data): array {
+                $parts['title'] = $data->title;
+
+                return $parts;
+            }, 20);
         }
 
         add_action('wp_head', static function () use ($data): void {

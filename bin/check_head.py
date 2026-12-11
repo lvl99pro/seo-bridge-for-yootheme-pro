@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Asserts the SEO head of a page rendered with SEO Bridge.
 
-Usage: check_head.py <label> <url> <expected-title> <expected-description-prefix>
+Usage: check_head.py <label> <url> <title-prefix> <description-prefix> [<exact-title>]
+
+<exact-title>, when given, must equal <title>: it proves the host kept its title template.
 
 Checks: <title>, meta description, og:title, og:description, absolute og:image that
 returns HTTP 200, no duplicated tags. Prints one structured line; exit 1 on failure.
@@ -32,6 +34,7 @@ def status(url: str) -> int:
 
 def main() -> int:
     label, url, title, description = sys.argv[1:5]
+    exact_title = sys.argv[5] if len(sys.argv) > 5 else None
     head = fetch(url).split("</head>", 1)[0]
     found = TAG.findall(head)
     tags = dict(found)
@@ -40,7 +43,7 @@ def main() -> int:
     image = tags.get("og:image", "")
 
     failures = []
-    if not page_title.startswith(title):
+    if not page_title.startswith(title) or (exact_title is not None and page_title != exact_title):
         failures.append(f"title={page_title!r}")
     for key in ("description", "og:description"):
         if not tags.get(key, "").startswith(description):

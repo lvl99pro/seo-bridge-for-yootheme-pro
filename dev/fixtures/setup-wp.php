@@ -12,7 +12,8 @@ $bind = fn(string $name) => ['name' => $name, 'filters' => ['search' => '']];
 
 $elements = [
     ['type' => 'seo_bridge', 'props' => new stdClass(), 'source' => $src([
-        'seo_title' => $bind('title'),
+        // "before" proves the head title comes from the bridge, not the host's own default.
+        'seo_title' => ['name' => 'title', 'filters' => ['search' => '', 'before' => 'Bridge: ']],
         'seo_description' => $bind('excerpt'),
         'seo_image' => $bind('featuredImage.url'),
     ])],
