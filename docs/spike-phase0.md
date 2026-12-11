@@ -776,3 +776,27 @@ example.test).
   required sub-fields each. Their natural home is the shop plugin (e.g. WooCommerce) or a
   site-level setting, not a per-page element.
 - No ratings or reviews, as decided in step 5.
+
+## Phase 3, step 7 — Product (and the full Event Offer) on Joomla (2026-12-11)
+
+The Joomla fixture now matches the WordPress one:
+
+- The Event gets a complete Offer: tickets URL, price `45,50`, BRL, availability *Pre-order*,
+  and an on-sale date.
+- A second Schema element holds a Product: a relative image, GTIN `0 12345-67890 5`, price
+  `39,90`, currency `eur`, condition *Used*, and a valid-until date.
+
+`dev/run-joomla-matrix.sh` checks both nodes with `--event … --product "Bridge test mug"`, on the
+core schemaorg graph and in standalone mode (core plugin off).
+
+**Evidence:**
+
+- Joomla matrix `overall_rc=0`, with `joomla-event` (6 nodes) and `joomla-event-standalone`
+  (2 nodes) passing;
+- the Product output has the image `http://127.0.0.1:8090/images/headers/maple.jpg` (absolute),
+  `gtin` `012345678905`, `price` `39.90`, `EUR`, `UsedCondition`, `priceValidUntil` `2027-12-31`,
+  the Offer URL equal to the article URL, and `mainEntityOfPage` → the core WebPage node;
+- the Event Offer has `PreOrder` and `validFrom`;
+- negative control: `--product "Wrong name"` fails (`products=['Bridge test mug']`).
+
+**Not covered:** the Joomla builder UI (as before, Joomla is fixture-only).

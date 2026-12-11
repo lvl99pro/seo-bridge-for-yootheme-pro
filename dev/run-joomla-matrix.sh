@@ -60,7 +60,7 @@ full_image "${template_id#article=}" ""
 # element's RDFa one is kept (exactly one).
 schema joomla-template-schema "$base&id=${template_id#article=}" joomla_black.png joomla_black.png 1
 # Schema element (Event, name bound to the article title), merged into the core graph.
-schema joomla-event "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article"
+schema joomla-event "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article" --product "Bridge test mug"
 schema joomla-page-layout-schema "$base&id=${layout_id#article=}" maple.jpg maple.jpg
 
 full_image "${template_id#article=}" "images/headers/raindrops.jpg"
@@ -80,7 +80,7 @@ schemaorg_plugin() {
 }
 trap 'schemaorg_plugin 1' EXIT
 schemaorg_plugin 0
-schema joomla-event-standalone "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article"
+schema joomla-event-standalone "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article" --product "Bridge test mug"
 schemaorg_plugin 1
 
 fixture setup-joomla.php no-schema >/dev/null

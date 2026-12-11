@@ -43,7 +43,23 @@ $elements = [
         'event_location_name' => 'Teatro Guaira',
         'event_locality' => 'Curitiba',
         'event_image' => 'images/headers/maple.jpg',
+        'event_offer_url' => 'https://example.test/tickets',
+        'event_offer_price' => '45,50',
+        'event_offer_currency' => 'BRL',
+        'event_offer_availability' => 'pre_order',
+        'event_offer_valid_from' => '2027-03-01 10:00',
     ], 'source' => $src(['event_name' => $bind('title')])],
+    // Schema element, type Product: static values; price with a comma decimal, relative image.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'Product',
+        'product_name' => 'Bridge test mug',
+        'product_image' => 'images/headers/maple.jpg',
+        'product_gtin' => '0 12345-67890 5',
+        'product_offer_price' => '39,90',
+        'product_offer_currency' => 'eur',
+        'product_offer_condition' => 'used',
+        'product_offer_valid_until' => '2027-12-31',
+    ]],
     // Builder Breadcrumbs element: RDFa BreadcrumbList (Joomla core prints none, so it is kept).
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];
