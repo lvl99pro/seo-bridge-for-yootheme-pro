@@ -1,0 +1,55 @@
+# Static checks, unit tests and the release build. The host matrices and the clean install need
+# YOOtheme Pro (commercial) in a WordPress/Joomla sandbox, so they run locally only
+# (dev/run-wp-matrix.sh, dev/run-joomla-matrix.sh, dev/clean-install.sh).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Static checks, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Dependencies are at least 7 days old
+        run: bin/check_deps_age.py composer.lock --min-days 7
+
+      - name: Install (from the lockfile)
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP syntax (every shipped file, PHP 8.4)
+        run: find core wordpress joomla yootheme -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      # Preinstalled on GitHub's ubuntu runners; act's image lacks it (run shellcheck locally there).
+      - name: Shell scripts
+        if: ${{ !env.ACT }}
+        run: shellcheck bin/*.sh dev/*.sh
+
+      - name: Unit tests
+        run: vendor/bin/phpunit --no-progress
+
+      - name: Static analysis (PHPStan level max)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Build both packages (reproducible zips + SHA256SUMS)
+        run: bin/build.sh

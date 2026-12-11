@@ -76,3 +76,7 @@ composer test       # PHPUnit
 composer analyse    # PHPStan, level max, PHP 8.1 target
 pre-commit install  # gitleaks, dependency age, PHPUnit and PHPStan before every commit
 ```
+
+## License
+
+GPL-2.0-or-later (see [LICENSE](LICENSE)). Security reports: [SECURITY.md](SECURITY.md).
