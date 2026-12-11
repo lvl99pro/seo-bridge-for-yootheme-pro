@@ -229,3 +229,47 @@ event=seo_bridge.matrix host=joomla overall_rc=0
 - Two SEO elements on one page (e.g. template + page layout). The first one rendered wins. On
   WordPress that is the one found before `wp_head`; on Joomla, the first in render order.
 - Joomla menu items with their own "Browser Page Title": the bridge still overrides them.
+
+## Phase 1, step 4 — unit tests and static analysis (2026-12-10)
+
+**Tooling.** These dev dependencies were installed via Composer with the user's authorization.
+They are pinned, and `vendor/` is kept out of git:
+- PHPUnit 13.4.8
+- PHPStan 2.3.7
+- php-stubs/wordpress-stubs 7.1.5
+
+Composer has no release-age gate, so `bin/check_deps_age.py` runs in pre-commit on
+`composer.lock`. Its first run caught `phpunit/php-code-coverage` 14.6.1 (2 days old), which was
+pinned back to 14.5.2. YOOtheme and Joomla have no stub packages: `dev/stubs/` declares only the
+symbols the bridge calls, with signatures copied from their source.
+
+**The tests found 4 real bugs in `PageSeoData`:**
+1. Rich text lost word breaks: `<p>First</p><p>Second</p>` became "FirstSecond". Block tags now
+   turn into a space before stripping.
+2. Escaped markup came back as tags: `&lt;script&gt;` became `<script>`. Output was still escaped
+   by the hosts, so this was not XSS, but the text was wrong. Fixed by stripping, decoding, then
+   stripping again.
+3. An array from a dynamic source became the text "Array" and raised a warning (title/description).
+4. The same for the image field.
+
+**PHPStan at level max found 21 issues.** All came from values used without checks at the
+boundaries: YOOtheme config and layout JSON, SEO-plugin hook arguments, and Joomla's
+`getApplication()`, which can return null. They were fixed with real checks, not suppressions.
+Along the way the failure log now records only the URL path. A query string can carry tokens or
+personal data.
+
+**Evidence:**
+```
+composer test     → OK (21 tests, 26 assertions)
+composer analyse  → [OK] No errors (level max, phpVersion 80100)
+bin/check_deps_age.py → event=seo_bridge.deps_age result=pass packages=28 min_days=7
+dev/run-wp-matrix.sh     → 11 checks pass, overall_rc=0 (after the fixes, redeployed)
+dev/run-joomla-matrix.sh → 2 checks pass, overall_rc=0
+```
+
+**Not covered:**
+- Unit tests for the adapters. They need WordPress/Joomla running; the sandbox matrices cover them.
+- PHPStan on the YOOtheme element templates (`templates/*.php`): they rely on variables
+  injected by YOOtheme.
+- A real PHP 8.1 run. PHPStan checks 8.1 compatibility, but the tests run on PHP 8.6 because
+  PHPUnit 13 needs 8.4 or later.

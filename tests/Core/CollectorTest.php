@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SeoBridge\Tests\Core;
+
+use PHPUnit\Framework\TestCase;
+use SeoBridge\Core\Collector;
+
+final class CollectorTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        Collector::reset();
+    }
+
+    public function testNothingCollectedGivesNull(): void
+    {
+        self::assertNull(Collector::get());
+    }
+
+    public function testCollectsTheElementProps(): void
+    {
+        Collector::collect(['seo_title' => 'Title']);
+
+        self::assertSame('Title', Collector::get()?->title);
+    }
+
+    public function testFirstNonEmptyElementWins(): void
+    {
+        Collector::collect(['seo_title' => 'First']);
+        Collector::collect(['seo_title' => 'Second']);
+
+        self::assertSame('First', Collector::get()?->title);
+    }
+
+    public function testEmptyElementDoesNotBlockALaterOne(): void
+    {
+        // A dynamic source that resolved to nothing must not take the slot.
+        Collector::collect(['seo_title' => '   ', 'seo_description' => '<p></p>']);
+        Collector::collect(['seo_title' => 'Later']);
+
+        self::assertSame('Later', Collector::get()?->title);
+    }
+}

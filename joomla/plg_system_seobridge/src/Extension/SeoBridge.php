@@ -6,6 +6,7 @@ namespace Joomla\Plugin\System\SeoBridge\Extension;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
@@ -41,7 +42,9 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
     public function onAfterInitialise(): void
     {
-        if (!$this->getApplication()->isClient('site') || !function_exists('YOOtheme\app')) {
+        $app = $this->getApplication();
+
+        if ($app === null || !$app->isClient('site') || !function_exists('YOOtheme\app')) {
             return;
         }
 
@@ -74,12 +77,13 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
      * Applies the global "Site Name in Page Titles" setting, as Joomla's HtmlView does,
      * so the bridge replaces only the page part of the title.
      */
-    private function withSiteName(string $title): string
+    private function withSiteName(CMSApplicationInterface $app, string $title): string
     {
-        $app = $this->getApplication();
-        $siteName = (string) $app->get('sitename');
+        $siteName = $app->get('sitename');
+        $siteName = is_string($siteName) ? $siteName : '';
+        $position = $app->get('sitename_pagetitles', 0);
 
-        return match ((int) $app->get('sitename_pagetitles', 0)) {
+        return match (is_numeric($position) ? (int) $position : 0) {
             1 => Text::sprintf('JPAGETITLE', $siteName, $title),
             2 => Text::sprintf('JPAGETITLE', $title, $siteName),
             default => $title,
@@ -88,14 +92,15 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
     private function writeHead(PageSeoData $data): void
     {
-        $document = $this->getApplication()->getDocument();
+        $app = $this->getApplication();
+        $document = $app?->getDocument();
 
-        if (!$document instanceof HtmlDocument) {
+        if ($app === null || !$document instanceof HtmlDocument) {
             return;
         }
 
         if ($data->title !== '') {
-            $document->setTitle($this->withSiteName($data->title));
+            $document->setTitle($this->withSiteName($app, $data->title));
             $document->setMetaData('og:title', $data->title, 'property');
         }
 

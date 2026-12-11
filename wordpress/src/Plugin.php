@@ -54,9 +54,11 @@ final class Plugin
                 'params' => implode(',', array_keys($params)),
             ]);
         } catch (Throwable $e) {
+            // Path only: a query string can carry tokens or personal data.
+            $uri = $_SERVER['REQUEST_URI'] ?? '';
             error_log(sprintf(
-                'event=seo_bridge.resolve_failed url=%s error=%s',
-                $_SERVER['REQUEST_URI'] ?? '',
+                'event=seo_bridge.resolve_failed path=%s error=%s',
+                is_string($uri) ? (string) strtok($uri, '?') : '',
                 $e->getMessage(),
             ));
         }
@@ -97,13 +99,20 @@ final class Plugin
         error_log("event=seo_bridge.{$event} " . implode(' ', $pairs));
     }
 
-    /** @return array{0: ?array<string, mixed>, 1: array<string, mixed>} */
+    /**
+     * The layout that will render this page: the matched template's, else the post's own.
+     * Both come from storage YOOtheme owns, so their shape is checked, not assumed.
+     *
+     * @return array{0: ?array<mixed>, 1: array<mixed>}
+     */
     private static function currentLayout(): array
     {
         $template = app(Config::class)->get('app.template');
 
-        if (is_array($template) && !empty($template['layout'])) {
-            return [$template['layout'], ($template['params'] ?? []) + [
+        if (is_array($template) && is_array($template['layout'] ?? null) && $template['layout'] !== []) {
+            $params = is_array($template['params'] ?? null) ? $template['params'] : [];
+
+            return [$template['layout'], $params + [
                 'prefix' => 'seo-bridge',
                 'template' => $template['type'] ?? null,
             ]];
@@ -112,16 +121,18 @@ final class Plugin
         $post = get_queried_object();
 
         if ($post instanceof WP_Post && ($json = PostHelper::matchContent($post->post_content)) !== null) {
-            return [json_decode($json, true, 512, JSON_THROW_ON_ERROR), ['prefix' => 'seo-bridge', 'post' => $post]];
+            $layout = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+            return [is_array($layout) ? $layout : null, ['prefix' => 'seo-bridge', 'post' => $post]];
         }
 
         return [null, []];
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param array<mixed> $node
      *
-     * @return ?array<string, mixed>
+     * @return ?array<mixed>
      */
     private static function findNode(array $node, string $type): ?array
     {
@@ -129,7 +140,9 @@ final class Plugin
             return $node;
         }
 
-        foreach ($node['children'] ?? [] as $child) {
+        $children = $node['children'] ?? [];
+
+        foreach (is_array($children) ? $children : [] as $child) {
             if (is_array($child) && ($found = self::findNode($child, $type)) !== null) {
                 return $found;
             }
@@ -164,9 +177,9 @@ final class Plugin
         $explicit = static fn(string ...$keys): bool => self::hasPostMeta($postId, ...$keys);
 
         if ($data->title !== '') {
-            add_filter('wpseo_replacements', static function ($replacements, $args) use ($data) {
+            add_filter('wpseo_replacements', static function ($replacements, $args) use ($data, $postId) {
                 // Only for the page being rendered: replacement vars also run for other objects.
-                $isCurrent = (int) ($args->ID ?? 0) === (int) get_queried_object_id();
+                $isCurrent = self::objectId($args) === $postId;
 
                 if ($isCurrent && is_array($replacements) && array_key_exists('%%title%%', $replacements)) {
                     $replacements['%%title%%'] = $data->title;
@@ -199,7 +212,9 @@ final class Plugin
             $meta = self::imageMeta($image);
 
             add_filter('wpseo_add_opengraph_additional_images', static function ($images) use ($image) {
-                if (is_object($images) && method_exists($images, 'has_images') && !$images->has_images()) {
+                $canAdd = is_object($images) && method_exists($images, 'has_images') && method_exists($images, 'add_image_by_url');
+
+                if ($canAdd && !$images->has_images()) {
                     $images->add_image_by_url($image);
                 }
 
@@ -219,12 +234,22 @@ final class Plugin
     private static function hasPostMeta(int $postId, string ...$keys): bool
     {
         foreach ($keys as $key) {
-            if ($postId > 0 && (string) get_post_meta($postId, $key, true) !== '') {
+            $value = $postId > 0 ? get_post_meta($postId, $key, true) : '';
+
+            if (is_scalar($value) && (string) $value !== '') {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /** ID of a hook's context object (a WP_Post, or the SEO plugin's args object); 0 when absent. */
+    private static function objectId(mixed $object): int
+    {
+        $id = is_object($object) && isset($object->ID) ? $object->ID : 0;
+
+        return is_numeric($id) ? (int) $id : 0;
     }
 
     /**
@@ -266,7 +291,7 @@ final class Plugin
         if ($data->title !== '') {
             add_filter('rank_math/replacements', static function ($replacements, $args) use ($data, $postId) {
                 // Only for the page being rendered: replacement vars also run for other objects.
-                $isCurrent = (int) ($args->ID ?? 0) === $postId;
+                $isCurrent = self::objectId($args) === $postId;
 
                 if ($isCurrent && is_array($replacements) && array_key_exists('%title%', $replacements)) {
                     $replacements['%title%'] = $data->title;
@@ -292,11 +317,15 @@ final class Plugin
             // switches to the "facebook" prefix when "use Facebook data" is on.
             $prefix = $network;
             add_action("rank_math/opengraph/{$network}", static function ($opengraph) use (&$prefix): void {
-                $prefix = (string) ($opengraph->prefix ?? $prefix);
+                if (is_object($opengraph) && isset($opengraph->prefix) && is_string($opengraph->prefix)) {
+                    $prefix = $opengraph->prefix;
+                }
             }, 29);
 
             add_action("rank_math/opengraph/{$network}/add_images", static function ($images) use ($image, $explicit, &$prefix): void {
-                if (!$explicit("rank_math_{$prefix}_image_id")) {
+                $canAdd = is_object($images) && method_exists($images, 'add_image_by_url');
+
+                if ($canAdd && !$explicit("rank_math_{$prefix}_image_id")) {
                     $images->add_image_by_url($image);
                 }
             });

@@ -8,3 +8,23 @@ repos:
         entry: gitleaks git --pre-commit --staged --redact --no-banner
         language: system
         pass_filenames: false
+      # Composer has no release-age gate: refuse a lockfile with any package younger than 7 days.
+      - id: composer-deps-age
+        name: composer.lock packages are at least 7 days old
+        entry: bin/check_deps_age.py composer.lock --min-days 7
+        language: system
+        files: ^composer\.lock$
+        pass_filenames: false
+      # Unit tests and static analysis (PHPStan level max) on every PHP change.
+      - id: phpunit
+        name: phpunit
+        entry: vendor/bin/phpunit --no-progress
+        language: system
+        types: [php]
+        pass_filenames: false
+      - id: phpstan
+        name: phpstan (level max)
+        entry: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+        language: system
+        types: [php]
+        pass_filenames: false

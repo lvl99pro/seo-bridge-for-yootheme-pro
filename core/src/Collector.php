@@ -31,4 +31,13 @@ final class Collector
     {
         return self::$data;
     }
+
+    /**
+     * Forgets the collected values. A web request starts empty anyway; this is for tests and
+     * long-running processes that render several pages (e.g. the static exporter).
+     */
+    public static function reset(): void
+    {
+        self::$data = null;
+    }
 }

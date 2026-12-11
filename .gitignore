@@ -1,3 +1,5 @@
 dist/
 .playwright/
 .playwright-cli/
+vendor/
+.phpunit.cache/
