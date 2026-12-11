@@ -858,3 +858,22 @@ on retry once that deploy finished. Nothing was changed in the other plugin.
 
 **Not covered:** a Rich Results Test on the business, the live host dedup (it needs a host
 configured with a business), and the merchant-listing image on a public URL (step 6).
+
+## Phase 3, step 9 — Rich Results Test on the LocalBusiness (2026-12-11)
+
+**Method.** Same as steps 3 and 6: code mode, no login. The input was the JSON-LD (8.8 KB) of
+"Static test post 14", now with an Event, a Product and a Bakery. It holds test data only
+(localhost:8080, example.test, a fictitious phone number).
+
+**Result.** 7 items were detected:
+
+| Rich result | Verdict | Issues |
+|---|---|---|
+| **Local businesses** | **valid** | optional `servesCuisine`, `priceRange`, `image` missing |
+| Organization | valid | optional `postalCode` missing. The Bakery also counts as an Organization, since LocalBusiness is a subtype |
+| Product snippets, Events | valid | as in steps 3 and 6 |
+| Merchant listings | invalid | the `localhost` image only, as in step 6 |
+| Article, Breadcrumbs | valid | Yoast's own nodes |
+
+Every warning on the business is a field that the fixture leaves empty and the element supports.
+The opening hours, `geo` and `telephone` raised no issue.
