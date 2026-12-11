@@ -21,6 +21,13 @@ return [
     'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,
     'width' => 500,
+    // Without defaults the selects show empty and the choice is not stored (seen in the builder UI).
+    // Same values the core assumes when a prop is missing.
+    'defaults' => [
+        'schema_type' => 'Event',
+        'event_status' => 'scheduled',
+        'event_attendance' => 'offline',
+    ],
     'templates' => [
         'render' => __DIR__ . '/templates/template.php',
         'content' => __DIR__ . '/templates/content.php',

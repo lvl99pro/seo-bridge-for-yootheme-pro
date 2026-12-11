@@ -639,3 +639,24 @@ WebPage, Article, Event. The bridge's own asset was disabled as designed.
 - Repeating events (one element per date for now), `offers.availability` / `validFrom`, and
   performer as a Person.
 - Joomla time zone: read from the global `offset`; a user's own zone is not considered.
+
+## Phase 3, step 2 — the Schema element in the real builder UI (2026-12-11)
+
+Driven with playwright-cli (headed, own session), on WordPress + Yoast, page 594 "SEO UI test":
+
+| Step in the UI | Outcome |
+|---|---|
+| Add Element → search "Schema" | listed under **System** with its `{•}` icon |
+| Open settings | tabs Content / Location / Tickets / Advanced, help texts shown |
+| Type name "Concert typed in the UI", start "2027-06-01 20:00", venue "City Hall", city "Curitiba", Save Layout | one ld+json block; Event in Yoast's graph with `startDate` `2027-06-01T20:00:00+00:00`, a Place with address, `mainEntityOfPage` → the page |
+| Advanced → Dynamic Content = **Page**, then Name → Dynamic → **Title**, Save | Event `name` = "SEO UI test"; stored as `source.query.name = pages.singlePage`, `event_name ← title`, the same format as the fixtures |
+
+**Bug found and fixed.** The selects (Type, Status, Attendance) showed **empty**, and the saved
+layout had no `schema_type`, `event_status` or `event_attendance`. The output was still right,
+because the core assumes Event / scheduled / offline when they are missing, but the UI was
+misleading. The element now declares `defaults` with those same values. After a redeploy and a
+reload, Type shows "Event" and the dynamic binding is kept.
+
+Re-run after the fix: WP matrix 34/34, Joomla matrix pass, pre-commit pass.
+
+**Not covered:** the Joomla builder UI (only fixtures on Joomla).
