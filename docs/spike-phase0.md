@@ -918,3 +918,19 @@ are out of scope for this step. The name field's help text explains the watch-pa
 - builder UI: type "Video" shows only its 7 fields (checked without saving).
 
 **Not covered:** a Rich Results Test on the video.
+
+## Phase 3, step 11 — Rich Results Test on the VideoObject (2026-12-11)
+
+**Method.** Same as before: code mode, no login. The input was the JSON-LD (9.4 KB) of "Static
+test post 14", with an Event, a Product, a Bakery and a YouTube video (a public video id).
+
+**Result.** 8 items were detected:
+
+- **Videos: valid**, with one optional warning: `description` is missing, because the fixture
+  leaves it empty; the element supports it.
+- The YouTube-derived thumbnail and `embedUrl` were accepted.
+- Event, Product snippet, Local business and Organization are still valid. The merchant listing
+  is still invalid only because of the `localhost` image (step 6).
+
+With this, all four types the Schema element offers (Event, Product, LocalBusiness,
+VideoObject) passed Google's Rich Results Test.
