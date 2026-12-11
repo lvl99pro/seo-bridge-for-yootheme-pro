@@ -128,9 +128,17 @@ final class TypedNodes
     {
         $types = is_array($node['@type'] ?? null) ? $node['@type'] : [$node['@type'] ?? null];
 
-        // Hosts type a business with subtypes outside our list too (["Organization", "Place",
-        // "AutoDealer"]): a top-level Place counts as a business.
-        return array_intersect([...LocalBusinessSchema::TYPES, 'Place'], array_filter($types, 'is_string')) !== [];
+        $types = array_values(array_filter($types, 'is_string'));
+
+        // Hosts type a business with subtypes outside our list too: a top-level Place counts
+        // (Yoast Local: ["Organization", "Place", "AutoDealer"]), and so does an Organization
+        // with any other type next to it except Person (Rank Math Local SEO: ["Florist",
+        // "Organization"]). A plain Organization is only the publisher: ours stays.
+        if (array_intersect([...LocalBusinessSchema::TYPES, 'Place'], $types) !== []) {
+            return true;
+        }
+
+        return in_array('Organization', $types, true) && !in_array('Person', $types, true) && count($types) > 1;
     }
 
     /** @param array<mixed> $node */

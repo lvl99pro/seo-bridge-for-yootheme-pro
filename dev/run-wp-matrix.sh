@@ -39,7 +39,9 @@ cd "$sandbox"
 wp() {
 	local err out rc=0
 	err="$(mktemp)"
-	out="$(docker compose run --rm -T -v "$root/dev/fixtures:/fx:ro" wp-cli wp "$@" 2>"$err")" || rc=$?
+	# 512M: the shared sandbox loads many plugins (both SEO plugins at once during a switch) and
+	# WP-CLI's default 128M runs out.
+	out="$(docker compose run --rm -T -v "$root/dev/fixtures:/fx:ro" wp-cli php -d memory_limit=512M /usr/local/bin/wp "$@" 2>"$err")" || rc=$?
 	if ((rc != 0)); then
 		echo "event=seo_bridge.matrix_error rc=$rc cmd='wp $1 $2' stderr='$(grep -v '^Warning' "$err" | tail -n 1)'" >&2
 	fi
@@ -110,6 +112,7 @@ wp eval-file /fx/theme-breadcrumbs.php on >/dev/null
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 restore() {
 	wp eval-file /fx/theme-breadcrumbs.php off >/dev/null || true
+	wp eval-file /fx/rankmath-local.php off >/dev/null || true
 	wp eval-file /fx/setup-wp.php >/dev/null || true
 	wp plugin deactivate seo-by-rank-math >/dev/null || true
 	wp plugin activate wordpress-seo >/dev/null || true
@@ -131,6 +134,15 @@ for host in rankmath yoast standalone; do
 	# Schema elements (Event, name bound to the post title; Product, LocalBusiness and Video, static): merged into the host graph, linked to
 	# its page node; with no SEO plugin, printed as the bridge's own graph.
 	"$root/bin/check_schema.py" "$host-event" "$url" - - --event "Static test post 14" --product "Bridge test mug" --business "Bridge test bakery" --video "Bridge test video" || rc=1
+	if [[ "$host" == rankmath ]]; then
+		# Live dedup: Rank Math Local SEO describes the same business (a subtype outside our list,
+		# typed [Florist, Organization]) -> only its node; under another name ours stays.
+		wp eval-file /fx/rankmath-local.php on "Bridge test bakery" Florist >/dev/null
+		"$root/bin/check_schema.py" rankmath-local-dedup "$url" - - --host-business "Bridge test bakery" || rc=1
+		wp eval-file /fx/rankmath-local.php on "Another shop" Florist >/dev/null
+		"$root/bin/check_schema.py" rankmath-local-other-name "$url" - - --business "Bridge test bakery" || rc=1
+		wp eval-file /fx/rankmath-local.php off >/dev/null
+	fi
 	breadcrumbs "$host-breadcrumbs-element" "$url"
 	breadcrumbs "$host-breadcrumbs-theme" "$plain_url"
 	schema "$host-schema" "$url" "$featured" "$featured"

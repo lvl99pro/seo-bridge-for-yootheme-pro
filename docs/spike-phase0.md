@@ -1128,3 +1128,53 @@ Two builds gave identical sums:
 
 Clean install from these zips: WP and Joomla plugins at 0.1.1, `overall_rc=0`, teardown done.
 Not published.
+
+## Phase 3, step 14 — live dedup against a host business node (2026-12-11)
+
+**Goal:** check, on a real host, that our LocalBusiness is dropped when the SEO plugin already
+describes the same business.
+
+**What the hosts emit:**
+
+- Rank Math free, Local SEO module, "Company" + a business type: on singular pages the publisher
+  is `[<type>, "Organization"]` (e.g. `["Florist", "Organization"]`) named after the knowledge
+  graph name; Rank Math offers far more subtypes than our 25;
+- Yoast free and Joomla core: a plain `Organization` publisher (no local business);
+- Yoast Local SEO (paid, not in the sandbox): `["Organization", "Place", <type>]`, already covered
+  by the Place rule.
+
+**Probe (Rank Math, same name):** Bakery → 1 node (theirs), deduped; Florist → 2 nodes
+(`["Florist","Organization"]` + our Bakery): a duplicate, because Florist is outside our list.
+
+**Fix:** a host node also counts as a business when it is an Organization with another type next
+to it, except Person (Rank Math's person-on-singular shape). A plain Organization, a
+Person + Organization, or a WebPage with the same name keeps our node, which adds address, hours
+and geo the publisher does not have. Unit tests for both sides.
+
+**Permanent live check:** `dev/fixtures/rankmath-local.php` (on/off, original settings kept in an
+option until "off", also called by the matrix trap) + `check_schema.py --host-business <name>`
+(exactly one node with the name, not ours). In the Rank Math run of the WP matrix:
+
+- `rankmath-local-dedup` (Florist, same name) — negative control first, on the deployed copy
+  without the fix: **fail** with both nodes listed; with the fix: pass, 9 nodes;
+- `rankmath-local-other-name` (Florist, another name): our node stays — pass.
+
+WP matrix 36/36, Joomla matrix pass, clean install `overall_rc=0`, PHPUnit 148/148, PHPStan max 0.
+
+**Two sandbox findings on the way:**
+
+- WP-CLI ran out of its 128M default with the shared sandbox's plugin set (both SEO plugins on
+  during a switch): the matrix now runs it with `memory_limit=512M`;
+- the fixed 2000-01-01 zip mtime kept the old code in opcache after a `docker cp` deploy
+  (opcache revalidates by mtime). A site updating through an extractor that restores zip mtimes
+  (WordPress's PclZip fallback) would hit the same. `bin/build.sh` now stamps the last commit's
+  time (`SOURCE_DATE_EPOCH` convention): still reproducible (two builds, identical sums), and newer
+  on every release.
+
+**Not covered:** Yoast Local SEO (paid) live; other SEO plugins (AIOSEO, SEOPress).
+
+## Release 0.1.2 — host business dedup + commit-time zip mtimes (2026-12-11)
+
+Patch release for step 14. The zips now carry the release commit's time, so their sums are only
+known after that commit: they are recorded in the annotated tag `v0.1.2`, and `bin/build.sh` on a
+checkout of the tag reproduces them.

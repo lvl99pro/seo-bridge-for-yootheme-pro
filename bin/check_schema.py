@@ -3,6 +3,7 @@
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
                        [--event <name>] [--product <name>] [--business <name>] [--video <name>]
+                       [--host-business <name>]
        check_schema.py <label> <url> absent
 
 --event asserts exactly one Event named <name>, valid for Google's Event rich result: ISO 8601
@@ -12,6 +13,8 @@ URLs, and mainEntityOfPage pointing at the page node when the graph has one.
 decimal) and an ISO 4217 currency, absolute image/offer URLs and the same mainEntityOfPage link.
 --business asserts exactly one bridge business node (@id ending in #localbusiness) named <name>,
 with a street or a city, an absolute url, well-formed opening hours and geo, and the same link.
+--host-business asserts the host plugin describes the business named <name> (exactly one node with
+that name, not ours) and the bridge business node was dropped as a duplicate.
 --video asserts exactly one VideoObject named <name> with an absolute thumbnail, an ISO 8601
 uploadDate with an offset, a contentUrl or an embedUrl, a well-formed duration and the same link.
 
@@ -140,6 +143,14 @@ def product_failures(nodes: list[dict], pages: list[dict], name: str) -> list[st
     return failures
 
 
+def host_business_failures(nodes: list[dict], name: str) -> list[str]:
+    named = [n for n in nodes if str(n.get("name", "")).strip().lower() == name.lower()]
+    ours = [n for n in named if str(n.get("@id", "")).endswith("#localbusiness")]
+    if len(named) != 1 or ours:
+        return [f"host_business={[(n.get('@type'), n.get('@id')) for n in named]!r}"]
+    return []
+
+
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
@@ -214,6 +225,7 @@ def main() -> int:
     product_name = option("--product")
     business_name = option("--business")
     video_name = option("--video")
+    host_business = option("--host-business")
     label, url = sys.argv[1:3]
     html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
@@ -279,6 +291,8 @@ def main() -> int:
         failures += business_failures(nodes, pages, business_name)
     if video_name is not None:
         failures += video_failures(nodes, pages, video_name)
+    if host_business is not None:
+        failures += host_business_failures(nodes, host_business)
 
     result = "pass" if not failures else "fail"
     print(

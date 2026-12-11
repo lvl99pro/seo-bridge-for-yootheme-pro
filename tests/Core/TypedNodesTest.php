@@ -52,6 +52,25 @@ final class TypedNodesTest extends TestCase
         self::assertSame($graph, TypedNodes::merge($graph, [['@type' => 'AutoRepair', '@id' => 'b1', 'name' => 'Car Corner']]));
     }
 
+    public function testHostOrganizationWithASubtypeOutsideOurListWins(): void
+    {
+        // Rank Math Local SEO on a singular page: [<local business type>, "Organization"].
+        $graph = [['@type' => ['Florist', 'Organization'], 'name' => 'Rose Corner']];
+
+        self::assertSame($graph, TypedNodes::merge($graph, [['@type' => 'Store', '@id' => 'b1', 'name' => 'Rose Corner']]));
+    }
+
+    public function testSameNameWithoutABusinessTypeKeepsOurs(): void
+    {
+        // A plain publisher, a "Person + Organization" publisher or a page titled like the
+        // business does not describe it: our node (hours, geo, address) stays.
+        foreach ([['Organization'], ['Person', 'Organization'], ['WebPage']] as $type) {
+            $merged = TypedNodes::merge([['@type' => $type, 'name' => 'Rose Corner']], [['@type' => 'Store', '@id' => 'b1', 'name' => 'Rose Corner']]);
+
+            self::assertSame(['b1'], array_column(array_slice($merged, 1), '@id'), implode('+', $type));
+        }
+    }
+
     public function testUnknownTypeIsIgnored(): void
     {
         self::assertSame([], TypedNodes::build([['schema_type' => 'Recipe'] + self::event('A')], self::PAGE, new DateTimeZone('UTC')));

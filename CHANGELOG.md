@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] — 2026-12-11
+
+### Fixed
+
+- A LocalBusiness was output twice when Rank Math's Local SEO described the same business with
+  a type outside the element's list (e.g. `["Florist", "Organization"]`); the host's node now wins.
+- Release zips stamp files with the last commit's time instead of a fixed 2000-01-01, so an
+  update never keeps the previous version's code in opcache.
+
 ## [0.1.1] — 2026-12-11
 
 ### Fixed

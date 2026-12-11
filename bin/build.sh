@@ -34,8 +34,16 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ || "$version" !=
   exit 2
 fi
 
-# Sorted entries and a fixed timestamp: the same source gives the same zip bytes.
-find dist/wordpress dist/joomla -exec touch -h -d '2000-01-01T00:00:00Z' {} +
+# Sorted entries and a fixed timestamp: the same source gives the same zip bytes. The timestamp is
+# the last commit's (SOURCE_DATE_EPOCH convention), not a constant: an update must carry newer
+# mtimes than the files it replaces, or an opcache that revalidates by mtime keeps the old code
+# (some extractors, like WordPress's PclZip fallback, restore the zip's mtimes).
+epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+if [[ ! "$epoch" =~ ^[0-9]+$ ]]; then
+  echo "event=build_error reason=no_source_date_epoch" >&2
+  exit 2
+fi
+find dist/wordpress dist/joomla -exec touch -h -d "@$epoch" {} +
 (cd dist/wordpress && find seo-bridge-for-yootheme-pro -print | LC_ALL=C sort | zip -qX "../seo-bridge-wordpress-$version.zip" -@)
 (cd "$jm" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort | zip -qX "../../seo-bridge-joomla-$version.zip" -@)
 (cd dist && sha256sum seo-bridge-*-"$version".zip >SHA256SUMS)
