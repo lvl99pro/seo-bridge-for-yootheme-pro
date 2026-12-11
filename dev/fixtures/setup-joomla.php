@@ -35,6 +35,15 @@ $elements = [
         'seo_image' => $bind('images.image_intro'),
     ])],
     ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],
+    // Schema element, type Event: name bound to the article title (dynamic), the rest static; the
+    // relative image path must come out absolute.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'Event',
+        'event_start' => '2027-05-20 19:30',
+        'event_location_name' => 'Teatro Guaira',
+        'event_locality' => 'Curitiba',
+        'event_image' => 'images/headers/maple.jpg',
+    ], 'source' => $src(['event_name' => $bind('title')])],
     // Builder Breadcrumbs element: RDFa BreadcrumbList (Joomla core prints none, so it is kept).
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];

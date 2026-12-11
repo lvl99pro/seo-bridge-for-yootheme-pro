@@ -5,7 +5,9 @@
 #      renders inside the component, before com_content sets the title: proves the deferred write.
 #   3. the core schema.org graph: bridge image on WebPage and Article, absolute URLs, no
 #      duplicate nodes; an article's own "Full article image" wins over the bridge image.
-#   4. the element's "no structured data" switch: head unchanged, no ld+json and no RDFa on the page.
+#   4. a Schema element (Event) merged into the core graph, linked to its WebPage; with the core
+#      schema.org plugin off, printed as the bridge's own graph;
+#   5. the element's "no structured data" switch: head unchanged, no ld+json and no RDFa on the page.
 # Needs: dist/ built (bin/build.sh) and deployed to plugins/system/seobridge.
 #
 # Usage: dev/run-joomla-matrix.sh [<joomla-container>]   (default: yootheme-lab-joomla-1)
@@ -57,11 +59,29 @@ full_image "${template_id#article=}" ""
 # The template holds a builder Breadcrumbs element; Joomla core prints no BreadcrumbList, so the
 # element's RDFa one is kept (exactly one).
 schema joomla-template-schema "$base&id=${template_id#article=}" joomla_black.png joomla_black.png 1
+# Schema element (Event, name bound to the article title), merged into the core graph.
+schema joomla-event "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article"
 schema joomla-page-layout-schema "$base&id=${layout_id#article=}" maple.jpg maple.jpg
 
 full_image "${template_id#article=}" "images/headers/raindrops.jpg"
 schema joomla-article-image-wins "$base&id=${template_id#article=}" joomla_black.png raindrops.jpg
 full_image "${template_id#article=}" ""
+
+# Core schema.org plugin off: nobody builds a graph, so the bridge prints the Event itself.
+schemaorg_plugin() {
+	docker exec "$container" php -r '
+		require "/var/www/html/configuration.php";
+		$c = new JConfig(); $db = new mysqli($c->host, $c->user, $c->password, $c->db);
+		$on = (int) $argv[1];
+		$stmt = $db->prepare("UPDATE {$c->dbprefix}extensions SET enabled = ? WHERE type = \"plugin\" AND folder = \"system\" AND element = \"schemaorg\"");
+		$stmt->bind_param("i", $on);
+		$stmt->execute();
+	' "$1"
+}
+trap 'schemaorg_plugin 1' EXIT
+schemaorg_plugin 0
+schema joomla-event-standalone "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article"
+schemaorg_plugin 1
 
 fixture setup-joomla.php no-schema >/dev/null
 "$root/bin/check_head.py" joomla-no-schema "$base&id=${template_id#article=}" "Bridge: " "Spike teaser" \

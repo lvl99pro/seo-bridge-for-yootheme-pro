@@ -574,3 +574,68 @@ the same way `savePage` saves, with focus keyphrase "maple syrup", and holds:
    template's own elements are not seen, but they are site-wide, not per-post content.
 
 **Not covered:** Joomla, which has no editor analysis in core, and other analysis plugins.
+
+## Phase 3, step 1 — typed schema: Event (2026-12-11)
+
+User choices: **Event** first, declared through **one generic "Schema" element** with a type
+selector (`yootheme/elements/seo_schema`). Other types will be added to the same element.
+
+**Element.** Invisible, group *System*, with tabs Content, Location, Tickets and Advanced:
+- Content: name, start, end, description, image, status, attendance;
+- Location: venue, street, city, postal code, region, country, online URL;
+- Tickets: URL, price, currency, organizer, performer.
+Every text field accepts dynamic content.
+
+**Core** (pure, unit-tested; 71 tests in total):
+- `Schema\EventSchema` builds the node only when Google's required fields are valid: a name, a
+  start date, and a location (a Place with a street or city; online: a VirtualLocation URL; both:
+  both). Otherwise it outputs **nothing**, because a partial Event is misleading schema under
+  Google's policy.
+- Dates must start with `YYYY-MM-DD`. They become ISO 8601 with an offset, in the site's time zone
+  unless one is given. Free text ("next friday") is rejected.
+- Invalid optional values are dropped one by one: an end before the start, a non-numeric price, a
+  non-ISO currency, a relative URL that cannot be resolved. A comma decimal becomes a dot.
+- `Schema\TypedNodes` builds the nodes (ids `#event`, `#event-2`, …) and merges them into a host
+  graph. Each gets `mainEntityOfPage` pointing at the host's page node. A list graph gets them
+  appended; Rank Math's keyed graph gets `seoBridgeEvent1`… keys.
+- `Collector::collectSchema()` keeps every Schema element's props; a page may describe several.
+- `Text::plain()` is the text normaliser, moved out of `PageSeoData` and now shared.
+
+**Per host**, always one graph:
+
+| Host | How |
+|---|---|
+| Yoast | `wpseo_schema_graph` (30) |
+| Rank Math | `rank_math/json_ld` (130, after its entities and the image rewrite) |
+| WordPress standalone | the bridge prints its own `ld+json` graph in `wp_head` |
+| Joomla core | the bridge queues its own `ld+json` asset at `onBeforeCompileHead`; when the core schema.org plugin builds its graph, the nodes are merged at `onSchemaBeforeCompileHead` and the bridge's asset is disabled |
+
+The WordPress resolver now renders **every** SEO and Schema node before `wp_head`, not just the
+first SEO node. For the SEO element, the first non-empty one still wins. The "no structured data"
+switch suppresses typed nodes as well.
+
+**Evidence.** `check_schema.py --event <name>` asserts exactly one Event with that name, an ISO
+start date with an offset, a Place address or a VirtualLocation URL, absolute images, and
+`mainEntityOfPage` pointing at the page node. The fixture's Schema element binds the name to the
+post/article title (dynamic) and uses a relative image path.
+
+```
+event=seo_bridge.schema_check label=rankmath-event result=pass nodes=7
+event=seo_bridge.schema_check label=yoast-event result=pass nodes=6
+event=seo_bridge.schema_check label=standalone-event result=pass nodes=1
+event=seo_bridge.matrix overall_rc=0                       (WP: 34 checks)
+event=seo_bridge.schema_check label=joomla-event result=pass nodes=5
+event=seo_bridge.schema_check label=joomla-event-standalone result=pass nodes=1   (core schema.org off)
+event=seo_bridge.matrix host=joomla overall_rc=0           (Joomla: 10 checks)
+```
+
+On Joomla with the core plugin on, the page has one ld+json block: Organization, WebSite,
+WebPage, Article, Event. The bridge's own asset was disabled as designed.
+
+**Not covered:**
+- **Google's Rich Results Test**, this phase's exit criterion. It is a hosted service: the page has
+  to be publicly reachable (e.g. through a Cloudflare Tunnel), so it needs approval.
+- The Schema element through the builder UI. Only fixtures were used, which write the same props.
+- Repeating events (one element per date for now), `offers.availability` / `validFrom`, and
+  performer as a Person.
+- Joomla time zone: read from the global `offset`; a user's own zone is not considered.

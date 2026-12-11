@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * YOOtheme module: registers the invisible "SEO" builder element, and lets the theme's own
+ * YOOtheme module: registers the invisible "SEO" and "Schema" builder elements, and lets the theme's own
  * breadcrumb schema step aside when the host already describes the breadcrumbs (or the page's
  * "no structured data" switch is on). Loaded by the WordPress and Joomla adapters through
  * YOOtheme\app()->load().
@@ -20,6 +20,7 @@ return [
     'extend' => [
         Builder::class => function (Builder $builder): void {
             $builder->addType('seo_bridge', __DIR__ . '/elements/seo_bridge/element.php');
+            $builder->addType('seo_schema', __DIR__ . '/elements/seo_schema/element.php');
         },
 
         View::class => function (View $view): void {

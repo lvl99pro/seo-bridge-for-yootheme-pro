@@ -21,6 +21,21 @@ $elements = [
     ])],
     ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],
     ['type' => 'text', 'props' => new stdClass(), 'source' => $src(['content' => $bind('content')])],
+    // Schema element, type Event: name bound to the post title (dynamic), the rest static. The image
+    // is a relative path, as YOOtheme image fields store it: the bridge must make it absolute.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'Event',
+        'event_start' => '2027-05-20 19:30',
+        'event_end' => '2027-05-20 22:00',
+        'event_location_name' => 'Teatro Guaira',
+        'event_street' => 'Rua XV de Novembro, 971',
+        'event_locality' => 'Curitiba',
+        'event_country' => 'BR',
+        'event_image' => 'wp-content/uploads/2026/12/test-image-5.jpg',
+        'event_offer_url' => 'https://example.test/tickets',
+        'event_offer_price' => '45,50',
+        'event_offer_currency' => 'BRL',
+    ], 'source' => $src(['event_name' => $bind('title')])],
     // Builder Breadcrumbs element: RDFa BreadcrumbList, a duplicate when the SEO plugin has one.
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];

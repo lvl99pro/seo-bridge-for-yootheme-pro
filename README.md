@@ -16,7 +16,10 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
 3. Optional: tick **Structured data → Remove all structured data** to print no JSON-LD on that
    page (the SEO plugin's included).
-4. Your SEO plugin keeps rendering the head. When it already describes the breadcrumbs, the
+4. For an event page, add the **Schema** element (group *System*), type *Event*, and map its
+   fields. It joins the SEO plugin's JSON-LD graph; with a required field empty (name, start date,
+   location) it outputs nothing.
+5. Your SEO plugin keeps rendering the head. When it already describes the breadcrumbs, the
    theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
    trail stays. A value you wrote by hand on a post in that
    plugin always wins; otherwise the element's values replace the plugin's automatic ones.
@@ -26,7 +29,7 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 | Path | What |
 |---|---|
 | `core/` | CMS-agnostic PHP: page data, JSON-LD graph rules (also meant for the static exporter) |
-| `yootheme/` | YOOtheme module: the invisible "SEO" builder element |
+| `yootheme/` | YOOtheme module: the invisible "SEO" and "Schema" builder elements |
 | `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, standalone) |
 | `joomla/plg_system_seobridge/` | Joomla system plugin adapter (standalone head + core schema.org graph) |
 | `bin/build.sh` | assembles installable plugins into `dist/` |

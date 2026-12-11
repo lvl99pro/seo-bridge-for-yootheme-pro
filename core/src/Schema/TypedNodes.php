@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SeoBridge\Core\Schema;
+
+use DateTimeZone;
+
+/**
+ * Turns the page's "Schema" element props into schema.org nodes and merges them into a host
+ * graph, linked to the host's page node, never as a second competing graph.
+ */
+final class TypedNodes
+{
+    private const PAGE_TYPES = ['WebPage', 'ItemPage', 'CollectionPage', 'AboutPage', 'ContactPage', 'FAQPage', 'ProfilePage', 'SearchResultsPage'];
+
+    /**
+     * @param list<array<string, mixed>>      $elements props of each "Schema" element
+     * @param (callable(string): string)|null $absolute
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function build(array $elements, string $pageUrl, DateTimeZone $timezone, ?callable $absolute = null): array
+    {
+        $nodes = [];
+        $events = 0;
+
+        foreach ($elements as $props) {
+            $type = is_string($props['schema_type'] ?? null) ? $props['schema_type'] : 'Event';
+
+            if ($type === 'Event') {
+                $node = EventSchema::fromProps($props, $pageUrl, $timezone, $events + 1, $absolute);
+
+                if ($node !== null) {
+                    $nodes[] = $node;
+                    $events++;
+                }
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * Appends the nodes to a host graph. Each gets `mainEntityOfPage` → the host's page node @id.
+     * A list graph (Yoast, Joomla) gets them appended; an entity-keyed graph (Rank Math) gets them
+     * under "seoBridge…" keys.
+     *
+     * @param array<mixed>               $graph
+     * @param list<array<string, mixed>> $nodes
+     *
+     * @return array<mixed>
+     */
+    public static function merge(array $graph, array $nodes): array
+    {
+        $pageId = null;
+
+        foreach ($graph as $node) {
+            if (is_array($node) && is_string($node['@id'] ?? null) && self::isPage($node)) {
+                $pageId = $node['@id'];
+                break;
+            }
+        }
+
+        $isList = array_is_list($graph);
+
+        foreach ($nodes as $i => $node) {
+            if ($pageId !== null) {
+                $node['mainEntityOfPage'] = ['@id' => $pageId];
+            }
+
+            if ($isList) {
+                $graph[] = $node;
+            } else {
+                $graph['seoBridge' . (is_string($node['@type'] ?? null) ? $node['@type'] : 'Node') . ($i + 1)] = $node;
+            }
+        }
+
+        return $graph;
+    }
+
+    /** @param array<mixed> $node */
+    private static function isPage(array $node): bool
+    {
+        $types = is_array($node['@type'] ?? null) ? $node['@type'] : [$node['@type'] ?? null];
+
+        return array_intersect(self::PAGE_TYPES, array_filter($types, 'is_string')) !== [];
+    }
+}

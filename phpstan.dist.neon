@@ -10,6 +10,7 @@ parameters:
         - joomla/plg_system_seobridge/src
         - yootheme/bootstrap.php
         - yootheme/elements/seo_bridge/element.php
+        - yootheme/elements/seo_schema/element.php
         - tests
     stubFiles:
         - dev/stubs/yootheme.php

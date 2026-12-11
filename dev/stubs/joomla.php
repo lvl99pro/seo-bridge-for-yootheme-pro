@@ -30,9 +30,36 @@ namespace Joomla\Event {
     }
 }
 
+namespace Joomla\CMS\WebAsset {
+    class WebAssetManager
+    {
+        /**
+         * @param array<string, mixed> $options
+         * @param array<string, mixed> $attributes
+         * @param list<string>         $dependencies
+         */
+        public function addInline(string $type, string $content, array $options = [], array $attributes = [], array $dependencies = []): self
+        {
+            return $this;
+        }
+
+        public function disableAsset(string $type, string $name): self
+        {
+            return $this;
+        }
+    }
+}
+
 namespace Joomla\CMS\Document {
+    use Joomla\CMS\WebAsset\WebAssetManager;
+
     class Document
     {
+        public function getWebAssetManager(): WebAssetManager
+        {
+            return new WebAssetManager();
+        }
+
         public function setMetaData(string $name, mixed $content, string $attribute = 'name'): static
         {
             return $this;

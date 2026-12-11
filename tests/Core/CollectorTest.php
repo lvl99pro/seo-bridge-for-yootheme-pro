@@ -49,4 +49,15 @@ final class CollectorTest extends TestCase
 
         self::assertTrue(Collector::get()?->noSchema);
     }
+
+    public function testEverySchemaElementIsKeptInOrder(): void
+    {
+        Collector::collectSchema(['event_name' => 'A']);
+        Collector::collectSchema(['event_name' => 'B']);
+
+        self::assertSame([['event_name' => 'A'], ['event_name' => 'B']], Collector::schema());
+
+        Collector::reset();
+        self::assertSame([], Collector::schema());
+    }
 }

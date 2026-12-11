@@ -6,6 +6,7 @@ namespace Joomla\Plugin\System\SeoBridge\Extension;
 
 defined('_JEXEC') or die;
 
+use DateTimeZone;
 use Joomla\CMS\Application\CMSApplicationInterface;
 use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Event\Plugin\System\Schemaorg\BeforeCompileHeadEvent;
@@ -17,6 +18,8 @@ use Joomla\Event\SubscriberInterface;
 use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\GraphEnricher;
+use SeoBridge\Core\Schema\TypedNodes;
+use Throwable;
 use YOOtheme\Url;
 
 use function YOOtheme\app;
@@ -36,6 +39,9 @@ use function YOOtheme\app;
  * added the Article node (GraphEnricher: host values win, bridge image fills gaps).
  * With the element's "no structured data" switch on, the core schema.org listener is removed for
  * this request instead, so no ld+json script is printed (an emptied graph would still print one).
+ * Typed nodes (Schema element) are queued as the bridge's own ld+json script at onBeforeCompileHead;
+ * when the core schema.org plugin then builds its graph, they are merged into it instead and the
+ * bridge's script is disabled, so there is one graph either way.
  * That happens at onBeforeRender: the dispatcher iterates a snapshot of the listeners, so removing
  * one during onBeforeCompileHead itself has no effect. By then the component has rendered, so an
  * element in a template or in an article's own layout has been collected; one in a module renders
@@ -45,7 +51,12 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 {
     private const CORE_SCHEMA_PLUGIN = 'Joomla\\Plugin\\System\\Schemaorg\\Extension\\Schemaorg';
 
+    private const TYPED_ASSET = 'seobridge.schema';
+
     private bool $booted = false;
+
+    /** @var list<array<string, mixed>> typed nodes queued for this request */
+    private array $typed = [];
 
     public static function getSubscribedEvents(): array
     {
@@ -88,6 +99,48 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         if ($data !== null) {
             $this->writeHead($data);
         }
+
+        if ($this->booted && $data?->noSchema !== true && Collector::schema() !== []) {
+            $this->queueTypedNodes();
+        }
+    }
+
+    /**
+     * Builds the typed nodes and queues them as the bridge's own JSON-LD script. If the core
+     * schema.org plugin runs, onSchemaBeforeCompileHead merges them into its graph and disables
+     * this script.
+     */
+    private function queueTypedNodes(): void
+    {
+        $app = $this->getApplication();
+        $document = $app?->getDocument();
+
+        if ($app === null || !$document instanceof HtmlDocument) {
+            return;
+        }
+
+        try {
+            $offset = $app->get('offset', 'UTC');
+            $timezone = new DateTimeZone(is_string($offset) && $offset !== '' ? $offset : 'UTC');
+        } catch (Throwable) {
+            $timezone = new DateTimeZone('UTC');
+        }
+
+        $pageUrl = Uri::getInstance()->toString(['scheme', 'host', 'port', 'path', 'query']);
+        $this->typed = TypedNodes::build(Collector::schema(), $pageUrl, $timezone, fn(string $path): string => $this->absoluteImage($path));
+
+        if ($this->typed === []) {
+            return;
+        }
+
+        $json = json_encode(
+            ['@context' => 'https://schema.org', '@graph' => $this->typed],
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP,
+        );
+
+        if ($json !== false) {
+            $document->getWebAssetManager()->addInline('script', $json, ['name' => self::TYPED_ASSET], ['type' => 'application/ld+json']);
+        }
     }
 
     public function onBeforeRender(): void
@@ -126,7 +179,18 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
         $data = Collector::get();
         $image = $data === null || $data->image === '' ? '' : $this->absoluteImage($data->image);
-        $schema->set('@graph', GraphEnricher::enrich($graph, $image, Uri::root()));
+        $graph = GraphEnricher::enrich($graph, $image, Uri::root());
+
+        if ($this->typed !== []) {
+            $graph = TypedNodes::merge($graph, $this->typed);
+            $document = $this->getApplication()?->getDocument();
+
+            if ($document instanceof HtmlDocument) {
+                $document->getWebAssetManager()->disableAsset('script', self::TYPED_ASSET);
+            }
+        }
+
+        $schema->set('@graph', $graph);
     }
 
     /**

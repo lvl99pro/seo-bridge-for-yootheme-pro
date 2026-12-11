@@ -2,7 +2,12 @@
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
+                       [--event <name>]
        check_schema.py <label> <url> absent
+
+--event asserts exactly one Event named <name>, valid for Google's Event rich result: ISO 8601
+startDate with an offset, a Place with an address or a VirtualLocation with a URL, absolute image
+URLs, and mainEntityOfPage pointing at the page node when the graph has one.
 
 "absent" asserts the page prints no ld+json block and no schema.org RDFa at all (the "no structured
 data" switch). <breadcrumbs> asserts how many BreadcrumbList the page describes, JSON-LD and RDFa
@@ -73,7 +78,43 @@ def image_of(value: object, by_id: dict[str, dict]) -> str:
     return str(value.get("url") or value.get("contentUrl") or "")
 
 
+ISO_WITH_OFFSET = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
+
+
+def event_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]:
+    events = [n for n in nodes if "Event" in types(n)]
+    if len(events) != 1 or events[0].get("name") != name:
+        return [f"events={[e.get('name') for e in events]!r} expected={name!r}"]
+    event, failures = events[0], []
+    if not ISO_WITH_OFFSET.match(str(event.get("startDate", ""))):
+        failures.append(f"event_start={event.get('startDate')!r}")
+    locations = event.get("location")
+    locations = locations if isinstance(locations, list) else [locations]
+    for loc in locations:
+        if not isinstance(loc, dict):
+            failures.append("event_location=missing")
+        elif loc.get("@type") == "Place":
+            address = loc.get("address") or {}
+            if not (address.get("streetAddress") or address.get("addressLocality")):
+                failures.append("event_address=missing")
+        elif not str(loc.get("url", "")).startswith(("http://", "https://")):
+            failures.append(f"event_online_url={loc.get('url')!r}")
+    for image in event.get("image", []):
+        if not str(image).startswith(("http://", "https://")):
+            failures.append(f"event_image={image!r}")
+    if pages and (event.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
+        "@id"
+    ):
+        failures.append(f"event_main_entity={event.get('mainEntityOfPage')!r}")
+    return failures
+
+
 def main() -> int:
+    event_name = None
+    if "--event" in sys.argv:
+        i = sys.argv.index("--event")
+        event_name = sys.argv[i + 1]
+        del sys.argv[i : i + 2]
     label, url = sys.argv[1:3]
     html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
@@ -130,6 +171,9 @@ def main() -> int:
         image = image_of(articles[0].get("image"), by_id) if articles else ""
         if not image.endswith(article_suffix):
             failures.append(f"article_image={image!r}")
+
+    if event_name is not None:
+        failures += event_failures(nodes, pages, event_name)
 
     result = "pass" if not failures else "fail"
     print(

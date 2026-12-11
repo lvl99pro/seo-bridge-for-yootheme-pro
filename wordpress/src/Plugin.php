@@ -8,6 +8,7 @@ use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\HostSchema;
 use SeoBridge\Core\Schema\PrimaryImage;
+use SeoBridge\Core\Schema\TypedNodes;
 use Throwable;
 use WP_Post;
 use YOOtheme\Builder;
@@ -54,38 +55,33 @@ final class Plugin
     {
         try {
             [$layout, $params] = self::currentLayout();
-            $node = $layout === null ? null : self::findNode($layout, 'seo_bridge');
+            $nodes = $layout === null ? [] : self::findNodes($layout, ['seo_bridge', 'seo_schema']);
 
-            if ($node !== null) {
+            foreach ($nodes as $node) {
                 // Rendering runs the prerender transforms, which resolve dynamic sources.
                 app(Builder::class)->render(json_encode($node, JSON_THROW_ON_ERROR), $params);
             }
 
             self::debug('resolve', [
                 'layout' => $layout === null ? 'none' : 'found',
-                'node' => $node === null ? 'none' : 'found',
+                'nodes' => (string) count($nodes),
                 'collected' => Collector::get() === null ? 'no' : 'yes',
+                'schema_elements' => (string) count(Collector::schema()),
                 'params' => implode(',', array_keys($params)),
             ]);
         } catch (Throwable $e) {
             // Path only: a query string can carry tokens or personal data.
-            $uri = $_SERVER['REQUEST_URI'] ?? '';
-            error_log(sprintf(
-                'event=seo_bridge.resolve_failed path=%s error=%s',
-                is_string($uri) ? (string) strtok($uri, '?') : '',
-                $e->getMessage(),
-            ));
+            error_log(sprintf('event=seo_bridge.resolve_failed path=%s error=%s', self::requestPath(), $e->getMessage()));
         }
 
+        $host = match (true) {
+            defined('WPSEO_VERSION') => 'yoast',
+            defined('RANK_MATH_VERSION') => 'rankmath',
+            default => 'standalone',
+        };
         $data = Collector::get();
 
         if ($data !== null) {
-            $host = match (true) {
-                defined('WPSEO_VERSION') => 'yoast',
-                defined('RANK_MATH_VERSION') => 'rankmath',
-                default => 'standalone',
-            };
-
             match ($host) {
                 'yoast' => self::feedYoast($data),
                 'rankmath' => self::feedRankMath($data),
@@ -95,15 +91,71 @@ final class Plugin
             if ($data->noSchema) {
                 self::removeSchema($host);
             }
+        }
 
+        $typed = $data?->noSchema === true || Collector::schema() === [] ? [] : TypedNodes::build(
+            Collector::schema(),
+            self::pageUrl(),
+            wp_timezone(),
+            static fn(string $path): string => (string) Url::to($path, [], is_ssl()),
+        );
+
+        if ($typed !== []) {
+            self::addTypedNodes($host, $typed);
+        }
+
+        if ($data !== null || $typed !== []) {
             self::debug('feed', [
                 'host' => $host,
-                'image' => $data->image === '' ? 'none' : $data->image,
-                'schema' => $data->noSchema ? 'removed' : 'kept',
+                'image' => $data === null || $data->image === '' ? 'none' : $data->image,
+                'schema' => $data?->noSchema === true ? 'removed' : 'kept',
+                'typed_nodes' => (string) count($typed),
             ]);
         }
 
         return $template;
+    }
+
+    /**
+     * Typed nodes (Schema element) join the SEO plugin's graph, linked to its page node; with no
+     * SEO plugin the bridge prints them as its own JSON-LD graph.
+     *
+     * @param list<array<string, mixed>> $nodes
+     */
+    private static function addTypedNodes(string $host, array $nodes): void
+    {
+        $merge = static fn($graph) => is_array($graph) ? TypedNodes::merge($graph, $nodes) : $graph;
+
+        match ($host) {
+            'yoast' => add_filter('wpseo_schema_graph', $merge, 30),
+            // After Rank Math's own entities (10, 99) and the image rewrite (120); before the recorder.
+            'rankmath' => add_filter('rank_math/json_ld', $merge, 130),
+            default => add_action('wp_head', static function () use ($nodes): void {
+                $json = json_encode(
+                    ['@context' => 'https://schema.org', '@graph' => $nodes],
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP,
+                );
+
+                if ($json !== false) {
+                    echo '<script type="application/ld+json" class="seo-bridge-schema">' . $json . "</script>\n";
+                }
+            }, 5),
+        };
+    }
+
+    /** Canonical-ish URL of the current page: the permalink when singular, else path without query. */
+    private static function pageUrl(): string
+    {
+        $permalink = is_singular() ? get_permalink() : false;
+
+        return is_string($permalink) && $permalink !== '' ? $permalink : home_url(self::requestPath());
+    }
+
+    private static function requestPath(): string
+    {
+        $uri = $_SERVER['REQUEST_URI'] ?? '';
+
+        return is_string($uri) ? (string) strtok($uri, '?') : '';
     }
 
     /**
@@ -152,25 +204,25 @@ final class Plugin
     }
 
     /**
-     * @param array<mixed> $node
+     * Every node of the given element types, depth-first in layout order.
      *
-     * @return ?array<mixed>
+     * @param array<mixed> $node
+     * @param list<string> $types
+     *
+     * @return list<array<mixed>>
      */
-    private static function findNode(array $node, string $type): ?array
+    private static function findNodes(array $node, array $types): array
     {
-        if (($node['type'] ?? null) === $type) {
-            return $node;
-        }
-
+        $found = in_array($node['type'] ?? null, $types, true) ? [$node] : [];
         $children = $node['children'] ?? [];
 
         foreach (is_array($children) ? $children : [] as $child) {
-            if (is_array($child) && ($found = self::findNode($child, $type)) !== null) {
-                return $found;
+            if (is_array($child)) {
+                array_push($found, ...self::findNodes($child, $types));
             }
         }
 
-        return null;
+        return $found;
     }
 
     private static function imageUrl(PageSeoData $data): string
