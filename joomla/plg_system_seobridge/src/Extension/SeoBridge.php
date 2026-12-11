@@ -22,14 +22,21 @@ use function YOOtheme\app;
  * Joomla adapter.
  *
  * Timing: YOOtheme boots at onAfterInitialise (Priority::HIGH); we load our module right after.
- * Joomla compiles <head> after the component and template have rendered, so the SEO element
- * can write the document head at render time. Spike scope: no SEO extension (standalone).
+ * The SEO element only collects values when it renders. They are written at onBeforeCompileHead,
+ * after the component, template and modules have rendered: an article's own builder layout renders
+ * inside the component, BEFORE com_content sets the page title, so writing at render time would
+ * be overwritten. Scope: no SEO extension (standalone).
  */
 final class SeoBridge extends CMSPlugin implements SubscriberInterface
 {
+    private bool $booted = false;
+
     public static function getSubscribedEvents(): array
     {
-        return ['onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL]];
+        return [
+            'onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL],
+            'onBeforeCompileHead' => ['onBeforeCompileHead', Priority::NORMAL],
+        ];
     }
 
     public function onAfterInitialise(): void
@@ -51,7 +58,16 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         });
 
         app()->load(dirname(__DIR__, 2) . '/yootheme/bootstrap.php');
-        Collector::listen(fn(PageSeoData $data) => $this->writeHead($data));
+        $this->booted = true;
+    }
+
+    public function onBeforeCompileHead(): void
+    {
+        $data = $this->booted ? Collector::get() : null;
+
+        if ($data !== null) {
+            $this->writeHead($data);
+        }
     }
 
     /**

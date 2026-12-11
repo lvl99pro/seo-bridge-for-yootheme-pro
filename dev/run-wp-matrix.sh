@@ -5,7 +5,9 @@
 # For each host it proves, on post 540 (template "seobridge1"):
 #   1. bridge values reach the head (title/description carry the fixture's "Bridge: " prefix);
 #   2. the bridge image beats the host's automatic image (static image bound, not the featured one);
-#   3. values the user set by hand on the post in the SEO plugin win over the bridge.
+#   3. values the user set by hand on the post in the SEO plugin win over the bridge;
+#   4. on page "seo-bridge-page" (its own builder layout, no template, no image of its own), the
+#      element in the page layout feeds the head and its image is added.
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -14,6 +16,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 sandbox="${1:-$root/../page-builder/sandbox}"
 url="http://localhost:8080/static-test-post-14/"
+page_url="http://localhost:8080/seo-bridge-page/"
 featured="test-image-6.jpg" # attachment 526, the post's featured image
 static="test-image-5.jpg"   # first other image in the library (proof-static-image.php)
 title_yoast="Bridge: Static test post 14 - YOOtheme Lab"
@@ -64,6 +67,8 @@ clear_explicit() {
 	done
 }
 
+wp eval-file /fx/setup-wp-page.php >/dev/null
+
 for host in rankmath yoast standalone; do
 	use_host "$host"
 	title="$title_yoast"
@@ -74,6 +79,8 @@ for host in rankmath yoast standalone; do
 
 	wp eval-file /fx/proof-static-image.php >/dev/null
 	check "$host-bridge-image" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$static"
+
+	check "$host-page-layout" "$page_url" "Page: " "Static page description" "${title/Bridge: Static test post 14/Page: Bridge page fixture}" "$static"
 
 	if [[ "$host" != standalone ]]; then
 		set_explicit "$host"

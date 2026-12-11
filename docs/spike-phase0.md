@@ -184,3 +184,48 @@ step is connected or skipped (`Helper::is_invalid_registration`). The sandbox se
 - Rank Math's "Twitter: use Facebook data" switched off, with a separate Twitter image.
 - Non-post objects (archives, terms): the bridge only targets singular templates so far.
 - No unit tests yet; only the end-to-end head checks above.
+
+## Phase 1, step 3 — pages with their own builder layout (2026-12-10)
+
+**Result: the SEO element works inside a page's or article's own layout (no template), on every
+host.** The fixtures mix a dynamic title (`before` filter `Page: ` / `Layout: `) with a static
+description and image typed in the element. Neither the page nor the article has an image of its
+own, so the SEO plugin finds none and the bridge image must be added, not swapped. This covers the
+gap left in step 2.
+
+**Joomla bug found and fixed.** An article's own layout renders inside com_content, *before*
+`HtmlView::_prepareDocument()` sets the page title. Writing the head at render time worked for
+templates (they render later, in the theme) but the title was overwritten here. The Joomla plugin
+now only collects at render time and writes at `onBeforeCompileHead`, after everything has
+rendered. `Collector::listen` became unused and was removed.
+
+**YOOtheme detail.** The "current page" source is `pages.singlePage` (the prefix is the post type
+base: `posts.singlePost`, `pages.singlePage`). An unknown query name makes YOOtheme drop the
+element silently. This only matters for hand-written fixtures; the builder UI lists valid sources.
+
+**Evidence** (`dev/run-wp-matrix.sh`, new `dev/run-joomla-matrix.sh`; fixtures
+`setup-wp-page.php`, `setup-joomla-layout.php`):
+
+```
+event=seo_bridge.check label=rankmath result=pass
+event=seo_bridge.check label=rankmath-bridge-image result=pass
+event=seo_bridge.check label=rankmath-page-layout result=pass
+event=seo_bridge.check label=rankmath-explicit-wins result=pass
+event=seo_bridge.check label=yoast result=pass
+event=seo_bridge.check label=yoast-bridge-image result=pass
+event=seo_bridge.check label=yoast-page-layout result=pass
+event=seo_bridge.check label=yoast-explicit-wins result=pass
+event=seo_bridge.check label=standalone result=pass
+event=seo_bridge.check label=standalone-bridge-image result=pass
+event=seo_bridge.check label=standalone-page-layout result=pass
+event=seo_bridge.matrix overall_rc=0
+event=seo_bridge.check label=joomla-template result=pass
+event=seo_bridge.check label=joomla-page-layout result=pass
+event=seo_bridge.matrix host=joomla overall_rc=0
+```
+
+**Not tested:**
+- An element placed in the builder UI by hand: the fixtures write the layout JSON directly.
+- Two SEO elements on one page (e.g. template + page layout). The first one rendered wins. On
+  WordPress that is the one found before `wp_head`; on Joomla, the first in render order.
+- Joomla menu items with their own "Browser Page Title": the bridge still overrides them.
