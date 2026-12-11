@@ -29,7 +29,7 @@ final class TypedNodes
      */
     public static function build(array $elements, string $pageUrl, DateTimeZone $timezone, ?callable $absolute = null, array &$errors = []): array
     {
-        $pageUrl = Fields::withoutTracking($pageUrl);
+        $pageUrl = Fields::encodeUnsafe(Fields::withoutTracking($pageUrl));
         $nodes = [];
         $count = [];
 

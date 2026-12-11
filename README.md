@@ -4,8 +4,20 @@ Open-source bridge (GPL-2.0-or-later) between YOOtheme Pro and the SEO plugin yo
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** phase 1 in progress (Yoast, Rank Math, standalone WordPress, standalone Joomla) —
-see [docs/spike-phase0.md](docs/spike-phase0.md). Not for production.
+**Status:** 0.1.0 — first packaged version, not yet published. It has been tested on WordPress
+(Yoast, Rank Math, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
+The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Install
+
+- **WordPress:** Plugins → Add New → Upload Plugin → `seo-bridge-wordpress-<version>.zip`, then
+  activate it.
+- **Joomla:** System → Install → Extensions → upload `seo-bridge-joomla-<version>.zip`, then enable
+  **System - SEO Bridge for YOOtheme Pro** in the plugin manager.
+
+Check the download against `SHA256SUMS` (`sha256sum -c SHA256SUMS`). Requirements: PHP 8.1+ and
+YOOtheme Pro 5.
 Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-12-10-seo-bridge-plan.md).
 
 ## Use
@@ -35,20 +47,23 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 | `yootheme/` | YOOtheme module: the invisible "SEO" and "Schema" builder elements |
 | `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, standalone) |
 | `joomla/plg_system_seobridge/` | Joomla system plugin adapter (standalone head + core schema.org graph) |
-| `bin/build.sh` | assembles installable plugins into `dist/` |
+| `bin/build.sh` | assembles the plugins and the reproducible release zips + `SHA256SUMS` into `dist/` |
 | `bin/check_head.py` | end-to-end head assertions against a running site |
 | `bin/check_schema.py` | end-to-end JSON-LD assertions (no duplicates, absolute image URLs, expected primary image) |
 | `bin/check_deps_age.py` | refuses a `composer.lock` with any package younger than 7 days |
 | `dev/fixtures/` | sandbox fixtures (templates, own-layout page/article, image proof) |
 | `dev/run-wp-matrix.sh`, `dev/run-joomla-matrix.sh` | end-to-end checks of every host on the sandbox |
+| `dev/clean-install.sh`, `dev/clean-install/` | installs the release zips on a disposable WordPress + Joomla (ports 8180/8190) and smoke-tests them |
 | `dev/stubs/` | PHPStan stubs for the YOOtheme and Joomla symbols the bridge calls |
 | `tests/` | PHPUnit tests (CMS-agnostic core) |
 
 ## Build and check
 
 ```bash
-bin/build.sh
-bin/check_head.py <label> <url> "<expected title>" "<expected description prefix>"
+bin/build.sh                 # dist/seo-bridge-{wordpress,joomla}-<version>.zip + SHA256SUMS
+dev/clean-install.sh         # install the zips on a fresh, disposable WP + Joomla and smoke-test
+dev/run-wp-matrix.sh         # every WordPress host on the shared sandbox
+dev/run-joomla-matrix.sh     # Joomla, core schema.org on and off
 ```
 
 ## Development

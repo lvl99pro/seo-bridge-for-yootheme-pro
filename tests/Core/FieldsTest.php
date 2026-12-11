@@ -74,6 +74,24 @@ final class FieldsTest extends TestCase
         self::assertSame('https://x.test/p', Fields::withoutTracking('https://x.test/p?utm_medium=b'));
     }
 
+    public function testUnsafePageUrlCharactersAreEncoded(): void
+    {
+        self::assertSame(
+            'https://x.test/a%22%3C/script%3E%3Cb%3E%20%27q?x=1&y=%25#f',
+            Fields::encodeUnsafe('https://x.test/a"</script><b> \'q?x=1&y=%25#f'),
+        );
+
+        $nodes = TypedNodes::build(
+            [['schema_type' => 'Product', 'product_name' => 'A', 'product_offer_price' => '1', 'product_offer_currency' => 'EUR']],
+            'https://x.test/tag/"</script>/',
+            new DateTimeZone('UTC'),
+        );
+        $json = (string) json_encode($nodes, JSON_UNESCAPED_SLASHES);
+
+        self::assertStringNotContainsString('</script', $json);
+        self::assertStringNotContainsString('<', $json);
+    }
+
     public function testBareLessThanIsKept(): void
     {
         self::assertSame('Promo <10% off', Text::plain('Promo <10% off'));

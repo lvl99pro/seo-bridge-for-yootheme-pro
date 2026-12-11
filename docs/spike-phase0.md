@@ -1008,3 +1008,72 @@ Open items:
 - key moments for videos;
 - the Joomla builder UI (fixture-only);
 - YOOtheme 5.1, once it is released.
+
+## Release 0.1.0 — packaging and clean install (2026-12-11)
+
+**Packages.** `bin/build.sh` now produces:
+
+- `dist/seo-bridge-wordpress-0.1.0.zip`, with the folder `seo-bridge-for-yootheme-pro/` inside;
+- `dist/seo-bridge-joomla-0.1.0.zip`, with the manifest at the zip root;
+- `dist/SHA256SUMS`.
+
+The version is read from the WordPress header; the build fails if the Joomla manifest has a
+different one. Entries are sorted and timestamps fixed, so two builds give identical bytes
+(checked). The zips contain no `vendor/`, tests, `dev/` or git files.
+
+```
+7339b308c1afd76a7f54a479b2ef7ca0c622965976b4ed06b7d4f878f417543b  seo-bridge-joomla-0.1.0.zip
+bc1aaa7409c6cdf29b351ec4a036a42aaf5f876e93b2070624cc38b099c14edc  seo-bridge-wordpress-0.1.0.zip
+```
+
+**Clean install** (`dev/clean-install.sh`). A disposable stack (`dev/clean-install/compose.yml`,
+project `seobridge-clean`, ports 8180/8190) uses the sandbox's images, pinned by digest. Nothing
+new was pulled. The script:
+
+1. installs WordPress and Joomla, YOOtheme Pro 5.0.56, and **the zips the way a site owner
+   would**: `wp plugin install <zip> --activate`, and Joomla CLI `extension:install` followed by
+   enabling the plugin;
+2. smoke-tests:
+   - the plugin is active or enabled, at version 0.1.0;
+   - a builder page renders (HTTP 200) with the bridge title in the head;
+   - `check_schema.py` passes: Event and Product on WordPress; Event, Product, LocalBusiness and
+     Video on Joomla;
+   - the web server log has no PHP fatal or warning from the plugin. The filter was checked to
+     catch the plugin's errors and ignore other plugins';
+3. removes the stack, volumes included (checked: 0 containers and 0 volumes left).
+
+A run takes about 45 s and gives `overall_rc=0`.
+
+**Security checks:**
+
+- gitleaks: no leaks in the history or inside the zips;
+- osv-scanner: no issues in `composer.lock` (28 packages, all dev-only; nothing ships);
+- opengrep (`p/php` + `p/security-audit`, 30 files): 0 findings.
+
+**Found while writing SECURITY.md.** The only request input the plugin reads is `REQUEST_URI`.
+On non-singular pages it becomes the page URL, and so the `@id` and URL fallbacks. A crafted
+path (`/tag/"</script>/`) could reach a host printing JSON with unescaped slashes (Rank Math).
+`TypedNodes::build` now percent-encodes every character outside RFC 3986, plus quotes, in the
+page URL, for both CMSs. Unit test: no `<` left in the encoded nodes.
+
+**Also added:**
+
+- `CHANGELOG.md` (Keep a Changelog);
+- `SECURITY.md` (private reporting; no storage and no network; output rules);
+- an Install section in the README.
+
+**Evidence (final code):**
+
+- PHPUnit 146/146;
+- PHPStan max: 0 errors;
+- WP matrix 34/34; Joomla matrix pass;
+- clean install `overall_rc=0`;
+- pre-commit pass.
+
+**Not covered:**
+
+- the install was not done through the admin upload screens (CLI only; same installer code
+  underneath);
+- the clean install has no SEO plugin (the hosts are covered by the sandbox matrices);
+- the request-path encoding was not exercised live (unit test only);
+- nothing is published.

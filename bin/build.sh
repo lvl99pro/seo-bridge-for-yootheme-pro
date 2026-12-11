@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Assembles installable plugin folders from the monorepo into dist/.
+# Assembles installable plugin folders from the monorepo into dist/, then the release zips.
 #   dist/wordpress/seo-bridge-for-yootheme-pro/  (WordPress plugin)
 #   dist/joomla/plg_system_seobridge/            (Joomla system plugin)
-# Both embed the shared core/ and yootheme/ module.
+#   dist/seo-bridge-wordpress-<version>.zip      (folder seo-bridge-for-yootheme-pro/ inside)
+#   dist/seo-bridge-joomla-<version>.zip         (manifest at the zip root, as Joomla expects)
+#   dist/SHA256SUMS
+# Both embed the shared core/ and yootheme/ module. The version comes from the WordPress plugin
+# header and must match the Joomla manifest.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,4 +27,17 @@ for target in "$wp" "$jm"; do
   cp LICENSE "$target/"
 done
 
-log build_done "wordpress=$wp joomla=$jm"
+version="$(sed -n 's/^ \* Version: *//p' wordpress/seo-bridge-for-yootheme-pro.php)"
+jversion="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' joomla/plg_system_seobridge/seobridge.xml)"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ || "$version" != "$jversion" ]]; then
+  echo "event=build_error reason=version_mismatch wordpress='$version' joomla='$jversion'" >&2
+  exit 2
+fi
+
+# Sorted entries and a fixed timestamp: the same source gives the same zip bytes.
+find dist/wordpress dist/joomla -exec touch -h -d '2000-01-01T00:00:00Z' {} +
+(cd dist/wordpress && find seo-bridge-for-yootheme-pro -print | LC_ALL=C sort | zip -qX "../seo-bridge-wordpress-$version.zip" -@)
+(cd "$jm" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort | zip -qX "../../seo-bridge-joomla-$version.zip" -@)
+(cd dist && sha256sum seo-bridge-*-"$version".zip >SHA256SUMS)
+
+log build_done "version=$version wordpress=$wp joomla=$jm zips=dist/seo-bridge-{wordpress,joomla}-$version.zip"

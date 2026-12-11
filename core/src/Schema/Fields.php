@@ -88,6 +88,20 @@ final class Fields
         return filter_var($value, FILTER_VALIDATE_URL) !== false ? $value : '';
     }
 
+    /**
+     * Percent-encodes every character a URL may not hold raw (RFC 3986), plus quotes. For the page
+     * URL, which is built from the request: a crafted path ("/x/\"</script>") must not reach a host
+     * that prints JSON with unescaped slashes.
+     */
+    public static function encodeUnsafe(string $url): string
+    {
+        return (string) preg_replace_callback(
+            "~[^A-Za-z0-9\\-._\\~:/?#\\[\\]@!$&()*+,;=%]~",
+            static fn(array $m): string => rawurlencode($m[0]),
+            $url,
+        );
+    }
+
     /** Tracking parameters carry no meaning for an entity URL and must not leak into the markup. */
     public static function withoutTracking(string $url): string
     {
