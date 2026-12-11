@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Joomla\Plugin\System\SeoBridge\Extension;
+
+defined('_JEXEC') or die;
+
+use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Event\Priority;
+use Joomla\Event\SubscriberInterface;
+use SeoBridge\Core\Collector;
+use SeoBridge\Core\PageSeoData;
+use YOOtheme\Url;
+
+use function YOOtheme\app;
+
+/**
+ * Joomla adapter.
+ *
+ * Timing: YOOtheme boots at onAfterInitialise (Priority::HIGH); we load our module right after.
+ * Joomla compiles <head> after the component and template have rendered, so the SEO element
+ * can write the document head at render time. Spike scope: no SEO extension (standalone).
+ */
+final class SeoBridge extends CMSPlugin implements SubscriberInterface
+{
+    public static function getSubscribedEvents(): array
+    {
+        return ['onAfterInitialise' => ['onAfterInitialise', Priority::NORMAL]];
+    }
+
+    public function onAfterInitialise(): void
+    {
+        if (!$this->getApplication()->isClient('site') || !function_exists('YOOtheme\app')) {
+            return;
+        }
+
+        spl_autoload_register(static function (string $class): void {
+            $prefix = 'SeoBridge\\Core\\';
+
+            if (str_starts_with($class, $prefix)) {
+                $file = dirname(__DIR__, 2) . '/core/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+
+                if (is_file($file)) {
+                    require $file;
+                }
+            }
+        });
+
+        app()->load(dirname(__DIR__, 2) . '/yootheme/bootstrap.php');
+        Collector::listen(fn(PageSeoData $data) => $this->writeHead($data));
+    }
+
+    private function writeHead(PageSeoData $data): void
+    {
+        $document = $this->getApplication()->getDocument();
+
+        if (!$document instanceof HtmlDocument) {
+            return;
+        }
+
+        if ($data->title !== '') {
+            $document->setTitle($data->title);
+            $document->setMetaData('og:title', $data->title, 'property');
+        }
+
+        if ($data->description !== '') {
+            $document->setDescription($data->description);
+            $document->setMetaData('og:description', $data->description, 'property');
+        }
+
+        if ($data->image !== '') {
+            // Social crawlers ignore relative URLs. On Joomla, YOOtheme's base URL has no host, so
+            // Url::to($path, [], $secure) yields "http:/path": prefix scheme+host+port ourselves.
+            $image = (string) Url::to($data->image);
+
+            if (!preg_match('#^https?://#i', $image)) {
+                $image = Uri::getInstance()->toString(['scheme', 'host', 'port']) . '/' . ltrim($image, '/');
+            }
+            $document->setMetaData('og:image', $image, 'property');
+            $document->setMetaData('twitter:card', 'summary_large_image');
+        }
+    }
+}

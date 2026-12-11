@@ -1,0 +1,49 @@
+<?php
+// Sandbox fixture for the SEO Bridge spike (Joomla): article 1 + an article template with the SEO element.
+require '/var/www/html/configuration.php';
+$c = new JConfig();
+$db = new mysqli($c->host, $c->user, $c->password, $c->db);
+$p = $c->dbprefix;
+
+// Article 1 has its own builder layout (templates never apply to it): restore its title, use a plain article.
+$db->query("UPDATE {$p}content SET title = 'asdfadsfasdf' WHERE id = 1");
+
+$images = json_encode(['image_intro' => 'images/joomla_black.png', 'image_intro_alt' => 'Joomla logo']);
+$intro = '<p>Spike teaser: this <strong>intro text</strong> should become the meta description.</p>';
+$exists = $db->query("SELECT id FROM {$p}content WHERE alias = 'seo-bridge-spike'")->fetch_row();
+if (!$exists) {
+    $now = gmdate('Y-m-d H:i:s');
+    $stmt = $db->prepare("INSERT INTO {$p}content
+        (title, alias, introtext, `fulltext`, state, catid, created, created_by, modified, publish_up,
+         images, urls, attribs, metakey, metadesc, metadata, access, language, version)
+        VALUES ('SEO Bridge spike article', 'seo-bridge-spike', ?, '', 1, 2, ?, 0, ?, ?, ?, '{}', '{}', '', '', '{}', 1, '*', 1)");
+    $stmt->bind_param('sssss', $intro, $now, $now, $now, $images);
+    $stmt->execute();
+}
+$articleId = $db->query("SELECT id FROM {$p}content WHERE alias = 'seo-bridge-spike'")->fetch_row()[0];
+echo "article={$articleId}\n";
+
+$src = fn(array $props) => ['query' => ['name' => 'article'], 'props' => $props];
+$bind = fn(string $name) => ['name' => $name, 'filters' => ['search' => '']];
+$elements = [
+    ['type' => 'seo_bridge', 'props' => new stdClass(), 'source' => $src([
+        'seo_title' => $bind('title'),
+        'seo_description' => $bind('teaser'),
+        'seo_image' => $bind('images.image_intro'),
+    ])],
+    ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],
+];
+$layout = ['type' => 'layout', 'version' => '5.0.56', 'children' => [[
+    'type' => 'section', 'props' => new stdClass(), 'children' => [[
+        'type' => 'row', 'children' => [['type' => 'column', 'props' => new stdClass(), 'children' => $elements]],
+    ]],
+]]];
+
+$row = $db->query("SELECT custom_data FROM {$p}extensions WHERE element = 'yootheme' AND folder = 'system'")->fetch_row();
+$data = json_decode($row[0] ?: '{}', true) ?: [];
+$data['templates']['seobridge1'] = ['query' => [], 'type' => 'com_content.article', 'name' => 'SEO Bridge spike', 'layout' => $layout];
+$json = json_encode($data, JSON_UNESCAPED_SLASHES);
+$stmt = $db->prepare("UPDATE {$p}extensions SET custom_data = ? WHERE element = 'yootheme' AND folder = 'system'");
+$stmt->bind_param('s', $json);
+$stmt->execute();
+echo 'templates=' . implode(',', array_keys($data['templates'])) . "\n";

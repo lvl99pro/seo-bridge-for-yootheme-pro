@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>System - SEO Bridge for YOOtheme Pro</name>
+    <author>SEO Bridge contributors</author>
+    <version>0.0.1</version>
+    <license>GPL-2.0-or-later</license>
+    <description>Feeds the page head with values from YOOtheme Pro layouts and dynamic templates (spike).</description>
+    <namespace path="src">Joomla\Plugin\System\SeoBridge</namespace>
+    <files>
+        <folder plugin="seobridge">services</folder>
+        <folder>src</folder>
+        <folder>core</folder>
+        <folder>yootheme</folder>
+        <filename>LICENSE</filename>
+    </files>
+</extension>

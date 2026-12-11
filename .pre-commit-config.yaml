@@ -1,0 +1,10 @@
+# Secrets are checked before the commit exists. `repo: local` runs the installed gitleaks
+# binary, so there is no unpinned download.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false

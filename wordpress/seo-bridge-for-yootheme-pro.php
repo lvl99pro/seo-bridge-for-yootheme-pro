@@ -1,0 +1,33 @@
+<?php
+
+/**
+ * Plugin Name:       SEO Bridge for YOOtheme Pro
+ * Description:       Feeds your SEO plugin with values from YOOtheme Pro layouts and dynamic templates (spike).
+ * Version:           0.0.1
+ * Requires at least: 6.4
+ * Requires PHP:      8.1
+ * License:           GPL-2.0-or-later
+ * Text Domain:       seo-bridge-for-yootheme-pro
+ */
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+spl_autoload_register(static function (string $class): void {
+    $map = ['SeoBridge\\Core\\' => __DIR__ . '/core/src/', 'SeoBridge\\WordPress\\' => __DIR__ . '/src/'];
+
+    foreach ($map as $prefix => $dir) {
+        if (str_starts_with($class, $prefix)) {
+            $file = $dir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+
+            if (is_file($file)) {
+                require $file;
+            }
+
+            return;
+        }
+    }
+});
+
+SeoBridge\WordPress\Plugin::boot(__DIR__);
