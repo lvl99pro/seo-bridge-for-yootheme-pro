@@ -5,6 +5,11 @@
 // Licence: these declarations follow Joomla's licence (GPL-2.0-or-later), not the project's MIT
 // licence; they are dev-only and not part of the plugin packages.
 
+namespace {
+    /** Joomla's site root, defined by its entry points (includes/defines.php). */
+    const JPATH_ROOT = '';
+}
+
 namespace Joomla\Event {
     final class Priority
     {
@@ -93,6 +98,20 @@ namespace Joomla\CMS\Application {
         public function get(string $key, mixed $default = null): mixed;
 
         public function getDocument(): ?Document;
+
+        public function enqueueMessage(string $msg, string $type = 'message'): void;
+
+        public function getIdentity(): ?\Joomla\CMS\User\User;
+    }
+}
+
+namespace Joomla\CMS\User {
+    class User
+    {
+        public function authorise(string $action, ?string $assetname = null): bool
+        {
+            return false;
+        }
     }
 }
 
