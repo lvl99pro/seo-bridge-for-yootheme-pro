@@ -1,4 +1,5 @@
 <?php
+
 // Article with its OWN builder layout (no template applies): the SEO element sits in the article's
 // layout, with static description/image typed in the element and a dynamic title. Idempotent.
 // Run inside the Joomla container: php /fx/setup-joomla-layout.php

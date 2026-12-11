@@ -1,4 +1,5 @@
 <?php
+
 // Clean-install fixture (dev/clean-install.sh): one post and a single-post template holding the
 // SEO element and two Schema elements (Event, Product). Nothing here depends on sandbox ids.
 $id = (int) (get_page_by_path('seo-bridge-clean', OBJECT, 'post')?->ID ?? 0);

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Values a user would type for post 540 in AIOSEO's post editor (run with `wp eval-file`).
  * AIOSEO keeps them in its own table, not in post meta.

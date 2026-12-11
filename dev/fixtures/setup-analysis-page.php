@@ -1,4 +1,5 @@
 <?php
+
 // Page "seo-bridge-analysis": its own builder layout, saved the way YOOtheme's PageController::savePage
 // does (post_content = layout rendered in the "content" context, <!--more-->, layout JSON). Holds
 // static elements (heading, text with the keyphrase, image with alt) and one dynamic headline bound

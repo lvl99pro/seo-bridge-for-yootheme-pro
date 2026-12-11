@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Rank Math Local SEO switch for the live dedup check (run with `wp eval-file`).
  *

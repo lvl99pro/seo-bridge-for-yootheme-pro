@@ -1,4 +1,5 @@
 <?php
+
 // Sandbox fixture for the SEO Bridge spike: post 540 + a single-post template with the SEO element.
 // Argument "no-schema" turns on the element's "remove structured data" switch; run without it to restore.
 $noSchema = in_array('no-schema', $args ?? [], true);
