@@ -877,3 +877,44 @@ configured with a business), and the merchant-listing image on a public URL (ste
 
 Every warning on the business is a field that the fixture leaves empty and the element supports.
 The opening hours, `geo` and `telephone` raised no issue.
+
+## Phase 3, step 10 — typed schema: VideoObject (2026-12-11)
+
+**Requirements** (Google's video docs, read 2026-12-11):
+
+- **required:** `name`, `thumbnailUrl`, `uploadDate` (ISO 8601; a time zone is recommended);
+- **recommended:** `contentUrl` (the file, preferred) or `embedUrl` (the player, never the page the
+  video lives on), `description`, `duration` (ISO 8601), and `expires` (only for videos that
+  expire).
+- Video features show only on a **watch page**, where the video is the page's main content.
+
+**Rule chosen.** The node is output only with a name, an upload date and a thumbnail. One **Video
+URL** field is classified by the bridge:
+
+| Input | Output |
+|---|---|
+| YouTube (`watch?v=`, `youtu.be/`, `embed/`, `shorts/`, `live/`, nocookie) | `embedUrl` `https://www.youtube.com/embed/ID`, and the **thumbnail is derived** (`https://i.ytimg.com/vi/ID/hqdefault.jpg`) when none is set |
+| Vimeo (`vimeo.com/ID`, `player.vimeo.com/video/ID`) | `embedUrl` `https://player.vimeo.com/video/ID`; the thumbnail must be set (no API call) |
+| A file (`.mp4 .m4v .webm .ogv .ogg .mov .m3u8 .mpd`), relative paths made absolute | `contentUrl` |
+| Anything else | dropped, because it is probably the page itself, which Google forbids |
+
+So a YouTube video needs only a name and a date.
+
+**Duration** is typed the way people write it: `4:35` → `PT4M35S`, `1:02:10` → `PT1H2M10S`,
+`95` → `PT1M35S`. An ISO value is kept as typed; zero or text is dropped.
+
+`expires` is kept only after `uploadDate`. Key moments (`Clip`, `SeekToAction`) and live badges
+are out of scope for this step. The name field's help text explains the watch-page rule.
+
+**Evidence:**
+
+- PHPUnit 117/117 (`VideoSchemaTest`: required fields, 9 URL forms, 8 duration forms);
+- PHPStan max: 0 errors;
+- WP matrix 34/34 and Joomla matrix pass. Both fixtures add a YouTube video, and `check_schema.py
+  --video` checks the absolute thumbnail, the ISO upload date with an offset, the
+  contentUrl/embedUrl, the duration and `mainEntityOfPage`;
+- the live node has the derived YouTube thumbnail, `embedUrl`, and `PT3M33S`;
+- negative control: `--video Wrong` fails;
+- builder UI: type "Video" shows only its 7 fields (checked without saving).
+
+**Not covered:** a Rich Results Test on the video.

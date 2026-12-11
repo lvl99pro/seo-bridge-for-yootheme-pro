@@ -2,7 +2,7 @@
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
-                       [--event <name>] [--product <name>] [--business <name>]
+                       [--event <name>] [--product <name>] [--business <name>] [--video <name>]
        check_schema.py <label> <url> absent
 
 --event asserts exactly one Event named <name>, valid for Google's Event rich result: ISO 8601
@@ -12,6 +12,8 @@ URLs, and mainEntityOfPage pointing at the page node when the graph has one.
 decimal) and an ISO 4217 currency, absolute image/offer URLs and the same mainEntityOfPage link.
 --business asserts exactly one bridge business node (@id ending in #localbusiness) named <name>,
 with a street or a city, an absolute url, well-formed opening hours and geo, and the same link.
+--video asserts exactly one VideoObject named <name> with an absolute thumbnail, an ISO 8601
+uploadDate with an offset, a contentUrl or an embedUrl, a well-formed duration and the same link.
 
 "absent" asserts the page prints no ld+json block and no schema.org RDFa at all (the "no structured
 data" switch). <breadcrumbs> asserts how many BreadcrumbList the page describes, JSON-LD and RDFa
@@ -172,6 +174,32 @@ def business_failures(nodes: list[dict], pages: list[dict], name: str) -> list[s
     return failures
 
 
+def video_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]:
+    videos = [n for n in nodes if "VideoObject" in types(n)]
+    if len(videos) != 1 or videos[0].get("name") != name:
+        return [f"videos={[v.get('name') for v in videos]!r} expected={name!r}"]
+    video, failures = videos[0], []
+    thumbs = video.get("thumbnailUrl") or []
+    if not thumbs or not all(
+        str(t).startswith(("http://", "https://")) for t in thumbs
+    ):
+        failures.append(f"video_thumbnail={thumbs!r}")
+    if not ISO_WITH_OFFSET.match(str(video.get("uploadDate", ""))):
+        failures.append(f"video_upload_date={video.get('uploadDate')!r}")
+    if not (video.get("contentUrl") or video.get("embedUrl")):
+        failures.append("video_source=missing")
+    duration = video.get("duration")
+    if duration is not None and not re.match(
+        r"^PT(\d+H)?(\d+M)?(\d+S)?$", str(duration)
+    ):
+        failures.append(f"video_duration={duration!r}")
+    if pages and (video.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
+        "@id"
+    ):
+        failures.append(f"video_main_entity={video.get('mainEntityOfPage')!r}")
+    return failures
+
+
 def option(name: str) -> str | None:
     if name not in sys.argv:
         return None
@@ -185,6 +213,7 @@ def main() -> int:
     event_name = option("--event")
     product_name = option("--product")
     business_name = option("--business")
+    video_name = option("--video")
     label, url = sys.argv[1:3]
     html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
@@ -248,6 +277,8 @@ def main() -> int:
         failures += product_failures(nodes, pages, product_name)
     if business_name is not None:
         failures += business_failures(nodes, pages, business_name)
+    if video_name is not None:
+        failures += video_failures(nodes, pages, video_name)
 
     result = "pass" if not failures else "fail"
     print(

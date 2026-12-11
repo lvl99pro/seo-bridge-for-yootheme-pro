@@ -33,6 +33,7 @@ final class TypedNodes
                 'Event' => EventSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
                 'Product' => ProductSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
                 'LocalBusiness' => LocalBusinessSchema::fromProps($props, $pageUrl, $index, $absolute),
+                'VideoObject' => VideoSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
                 default => null,
             };
 

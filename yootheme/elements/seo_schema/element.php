@@ -116,7 +116,21 @@ $business = [
     'business_cuisine' => $text('Cuisine', 'Food businesses, e.g. Italian.'),
 ];
 
+$video = [
+    'video_name' => $text('Name (required)', 'Video features show only on the video\'s own page, where the video is the main content.'),
+    'video_description' => ['label' => 'Description', 'type' => 'textarea', 'attrs' => ['rows' => 3], 'source' => true],
+    'video_url' => $text('Video URL', 'The video file (.mp4, .webm, .m3u8…), or a YouTube or Vimeo link. Not the page the video is on.'),
+    'video_thumbnail' => ['label' => 'Thumbnail', 'type' => 'image', 'source' => true, 'description' => 'Required, except for YouTube links (taken from YouTube).'],
+    'video_upload_date' => $text('Upload date (required)', 'YYYY-MM-DD, optionally with time. Without an offset the site time zone applies.'),
+    'video_duration' => $text('Duration', 'e.g. 4:35 or 1:02:10.'),
+    'video_expires' => $text('Expires', 'Only for videos that stop being available.'),
+];
+
 // Each type's fields show only while that type is selected.
+foreach ($video as $key => $field) {
+    $video[$key]['show'] = "\$match(schema_type, '^VideoObject\$')";
+}
+
 foreach ($business as $key => $field) {
     $business[$key]['show'] = "\$match(schema_type, '^LocalBusiness\$')";
 }
@@ -156,10 +170,10 @@ return [
         'schema_type' => [
             'label' => 'Type',
             'type' => 'select',
-            'options' => ['Event' => 'Event', 'Product' => 'Product', 'Local business' => 'LocalBusiness'],
+            'options' => ['Event' => 'Event', 'Product' => 'Product', 'Local business' => 'LocalBusiness', 'Video' => 'VideoObject'],
             'description' => 'Required fields are marked; with one empty, no structured data is output.',
         ],
-    ] + $event + $product + $business + [
+    ] + $event + $product + $business + $video + [
         'name' => '${builder.name}',
         'source' => '${builder.source}',
         'status' => '${builder.status}',
@@ -173,6 +187,7 @@ return [
                     'event_name', 'event_start', 'event_end', 'event_description', 'event_image', 'event_status', 'event_attendance',
                     'product_name', 'product_description', 'product_image', 'product_brand', 'product_sku', 'product_gtin',
                     'business_type', 'business_name', 'business_description', 'business_image', 'business_url', 'business_telephone', 'business_price_range',
+                    'video_name', 'video_description', 'video_url', 'video_thumbnail', 'video_upload_date', 'video_duration', 'video_expires',
                 ]],
                 ['title' => 'Location', 'fields' => [
                     'event_location_name', 'event_street', 'event_locality', 'event_postal_code', 'event_region', 'event_country', 'event_online_url',

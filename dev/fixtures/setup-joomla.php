@@ -73,6 +73,14 @@ $elements = [
         'business_longitude' => '-49.273251',
         'business_hours' => "Mo-Fr 07:00-19:00\nSa 07:00-12:00\nSu closed",
     ]],
+    // Schema element, type Video: a YouTube link (thumbnail derived), duration typed as m:ss.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'VideoObject',
+        'video_name' => 'Bridge test video',
+        'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        'video_upload_date' => '2026-11-02 10:00',
+        'video_duration' => '3:33',
+    ]],
     // Builder Breadcrumbs element: RDFa BreadcrumbList (Joomla core prints none, so it is kept).
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];
