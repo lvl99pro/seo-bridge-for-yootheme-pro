@@ -11,6 +11,8 @@ return [
     'name' => 'seo_bridge',
     'title' => 'SEO',
     'group' => 'system',
+    'icon' => '${url:images/icon.svg}',
+    'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,
     'width' => 500,
     'templates' => [

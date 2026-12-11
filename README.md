@@ -8,6 +8,15 @@ as title, description and social image. It does **not** replace your SEO plugin.
 see [docs/spike-phase0.md](docs/spike-phase0.md). Not for production.
 Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-12-10-seo-bridge-plan.md).
 
+## Use
+
+1. In the YOOtheme builder, add the **SEO** element (group *System*) to a template or a page layout.
+   It renders nothing on the page.
+2. Type values, or map them to content: first pick a source in **Advanced → Dynamic Content**
+   (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
+3. Your SEO plugin keeps rendering the head. A value you wrote by hand on a post in that
+   plugin always wins; otherwise the element's values replace the plugin's automatic ones.
+
 ## Layout
 
 | Path | What |

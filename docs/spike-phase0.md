@@ -273,3 +273,33 @@ dev/run-joomla-matrix.sh → 2 checks pass, overall_rc=0
   injected by YOOtheme.
 - A real PHP 8.1 run. PHPStan checks 8.1 compatibility, but the tests run on PHP 8.6 because
   PHPUnit 13 needs 8.4 or later.
+
+## Phase 1, step 5 — the real builder UI (2026-12-10)
+
+**Result: the element works through the YOOtheme customizer UI, with static and dynamic values.**
+Driven with playwright-cli (headed, own session) on WordPress + Yoast, on a new empty page
+("SEO UI test"):
+
+| Step in the UI | Outcome |
+|---|---|
+| Element library, search "SEO" | listed under **System** |
+| Add to a new layout, open settings | Content tab: Title, Description, Social image, with help texts; Advanced tab: name, status, Dynamic Content |
+| Type a title and a description with `<b>`, Save Layout | head: `<title>Typed in the builder UI - YOOtheme Lab</title>`, description without the tag |
+| Advanced → Dynamic Content = **Page**, then Description → Dynamic → **Title**, Save | head: `description = "SEO UI test"`; the stored source is `pages.singlePage` / `title`, the same format as the fixtures |
+| Open the fixture page | bound field shows "Title - Page"; the static image shows its preview |
+
+**Bug found and fixed:** the element had no icon. The library and the builder tree showed a
+broken image. Added our own `images/icon.svg` and `images/iconSmall.svg`, in the native line
+style, declared with `${url:...}` like the core elements. Verified in the builder tree.
+
+**UX note for the docs:** outside a template, the "Dynamic" buttons appear only after a source is
+chosen in Advanced → Dynamic Content. This is standard YOOtheme behaviour, but it is the first
+thing a user will miss. The README now says so.
+
+Matrices re-run after the change: WordPress `overall_rc=0`, Joomla `overall_rc=0`.
+
+**Not tested:**
+- The large icon in the element library (only the small one, in the builder tree).
+- The Joomla builder UI.
+- Choosing an image from the media picker.
+- Binding inside a *template* through the UI: templates were tested through fixtures only.
