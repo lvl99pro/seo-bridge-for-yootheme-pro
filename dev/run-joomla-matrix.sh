@@ -5,7 +5,7 @@
 #      renders inside the component, before com_content sets the title: proves the deferred write.
 #   3. the core schema.org graph: bridge image on WebPage and Article, absolute URLs, no
 #      duplicate nodes; an article's own "Full article image" wins over the bridge image.
-#   4. the element's "no structured data" switch: head unchanged, no ld+json block on the page.
+#   4. the element's "no structured data" switch: head unchanged, no ld+json and no RDFa on the page.
 # Needs: dist/ built (bin/build.sh) and deployed to plugins/system/seobridge.
 #
 # Usage: dev/run-joomla-matrix.sh [<joomla-container>]   (default: yootheme-lab-joomla-1)
@@ -54,7 +54,9 @@ full_image() {
 
 # Known starting state: no "Full article image" (also clears the schema cache).
 full_image "${template_id#article=}" ""
-schema joomla-template-schema "$base&id=${template_id#article=}" joomla_black.png joomla_black.png
+# The template holds a builder Breadcrumbs element; Joomla core prints no BreadcrumbList, so the
+# element's RDFa one is kept (exactly one).
+schema joomla-template-schema "$base&id=${template_id#article=}" joomla_black.png joomla_black.png 1
 schema joomla-page-layout-schema "$base&id=${layout_id#article=}" maple.jpg maple.jpg
 
 full_image "${template_id#article=}" "images/headers/raindrops.jpg"

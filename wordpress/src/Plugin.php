@@ -6,6 +6,7 @@ namespace SeoBridge\WordPress;
 
 use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
+use SeoBridge\Core\Schema\HostSchema;
 use SeoBridge\Core\Schema\PrimaryImage;
 use Throwable;
 use WP_Post;
@@ -34,6 +35,18 @@ final class Plugin
 
             app()->load($dir . '/yootheme/bootstrap.php');
             add_filter('template_include', [self::class, 'resolve'], 999);
+
+            // Record what the SEO plugin's final graph covers (printed in wp_head, before the
+            // body renders the theme's breadcrumbs), so the theme's duplicates can step aside.
+            $record = static function ($graph) {
+                if (is_array($graph)) {
+                    HostSchema::record($graph);
+                }
+
+                return $graph;
+            };
+            add_filter('wpseo_schema_graph', $record, PHP_INT_MAX);
+            add_filter('rank_math/json_ld', $record, 999);
         }, 20);
     }
 

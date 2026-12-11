@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
-Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix>
+Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
        check_schema.py <label> <url> absent
 
-"absent" asserts the page prints no ld+json block at all (the "no structured data" switch).
+"absent" asserts the page prints no ld+json block and no schema.org RDFa at all (the "no structured
+data" switch). <breadcrumbs> asserts how many BreadcrumbList the page describes, JSON-LD and RDFa
+together (without it: at most one).
 
 Pass "-" as a suffix to skip that check. Checks:
 - every ld+json block parses; no two nodes share an @id; at most one WebPage and one Article;
@@ -22,6 +24,8 @@ import sys
 import urllib.request
 from collections import Counter
 
+RDFA_VOCAB = re.compile(r'vocab="https?://schema\.org/?"')
+RDFA_BREADCRUMBS = re.compile(r'typeof="BreadcrumbList"')
 BLOCK = re.compile(
     r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', re.DOTALL
 )
@@ -34,9 +38,12 @@ def types(node: dict) -> set[str]:
     return set(value if isinstance(value, list) else [value])
 
 
-def nodes_of(url: str) -> list[dict]:
+def fetch(url: str) -> str:
     with urllib.request.urlopen(url, timeout=30) as response:
-        html = response.read().decode("utf-8", "replace")
+        return response.read().decode("utf-8", "replace")
+
+
+def nodes_of(html: str) -> list[dict]:
     found: list[dict] = []
     for block in BLOCK.findall(html):
         data = json.loads(block)
@@ -68,18 +75,28 @@ def image_of(value: object, by_id: dict[str, dict]) -> str:
 
 def main() -> int:
     label, url = sys.argv[1:3]
+    html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            blocks = BLOCK.findall(response.read().decode("utf-8", "replace"))
-        result = "pass" if not blocks else "fail"
+        blocks = len(BLOCK.findall(html))
+        rdfa = len(RDFA_VOCAB.findall(html))
+        ok = blocks == 0 and rdfa == 0
         print(
-            f"event=seo_bridge.schema_check label={label} result={result} ld_json_blocks={len(blocks)}"
+            f"event=seo_bridge.schema_check label={label} result={'pass' if ok else 'fail'} "
+            f"ld_json_blocks={blocks} rdfa_vocab={rdfa}"
         )
-        return 0 if not blocks else 1
+        return 0 if ok else 1
 
     page_suffix, article_suffix = sys.argv[3:5]
-    nodes = nodes_of(url)
+    expected_breadcrumbs = int(sys.argv[5]) if len(sys.argv) > 5 else None
+    nodes = nodes_of(html)
     failures = []
+
+    breadcrumbs = sum(1 for n in nodes if "BreadcrumbList" in types(n))
+    breadcrumbs += len(RDFA_BREADCRUMBS.findall(html))
+    if expected_breadcrumbs is None and breadcrumbs > 1:
+        failures.append(f"duplicate_breadcrumbs={breadcrumbs}")
+    if expected_breadcrumbs is not None and breadcrumbs != expected_breadcrumbs:
+        failures.append(f"breadcrumbs={breadcrumbs} expected={expected_breadcrumbs}")
 
     ids = Counter(n["@id"] for n in nodes if "@id" in n)
     if dup := [i for i, c in ids.items() if c > 1]:

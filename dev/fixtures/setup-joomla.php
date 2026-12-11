@@ -35,6 +35,8 @@ $elements = [
         'seo_image' => $bind('images.image_intro'),
     ])],
     ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],
+    // Builder Breadcrumbs element: RDFa BreadcrumbList (Joomla core prints none, so it is kept).
+    ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];
 $layout = ['type' => 'layout', 'version' => '5.0.56', 'children' => [[
     'type' => 'section', 'props' => new stdClass(), 'children' => [[

@@ -37,6 +37,20 @@ namespace YOOtheme {
         }
     }
 
+    interface Metadata
+    {
+        public function del(string $name): void;
+    }
+
+    class View
+    {
+        /** @param callable(string, array<mixed>, callable): mixed $loader */
+        public function addLoader(callable $loader, ?string $filter = null): self
+        {
+            return $this;
+        }
+    }
+
     interface Config
     {
         public function get(string $index, mixed $default = null): mixed;

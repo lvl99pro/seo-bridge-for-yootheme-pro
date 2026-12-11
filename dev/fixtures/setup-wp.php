@@ -21,6 +21,8 @@ $elements = [
     ])],
     ['type' => 'headline', 'props' => ['title_element' => 'h1'], 'source' => $src(['content' => $bind('title')])],
     ['type' => 'text', 'props' => new stdClass(), 'source' => $src(['content' => $bind('content')])],
+    // Builder Breadcrumbs element: RDFa BreadcrumbList, a duplicate when the SEO plugin has one.
+    ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];
 $column = ['type' => 'column', 'props' => new stdClass(), 'children' => $elements];
 $row = ['type' => 'row', 'children' => [$column]];

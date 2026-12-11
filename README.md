@@ -16,7 +16,9 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
 3. Optional: tick **Structured data → Remove all structured data** to print no JSON-LD on that
    page (the SEO plugin's included).
-4. Your SEO plugin keeps rendering the head. A value you wrote by hand on a post in that
+4. Your SEO plugin keeps rendering the head. When it already describes the breadcrumbs, the
+   theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
+   trail stays. A value you wrote by hand on a post in that
    plugin always wins; otherwise the element's values replace the plugin's automatic ones.
 
 ## Layout

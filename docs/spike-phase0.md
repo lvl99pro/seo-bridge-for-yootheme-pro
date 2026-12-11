@@ -458,3 +458,84 @@ fixtures are restored, and both sites print their graph again (re-checked). PHPU
   `ld+json` (`templates/yootheme/templates/breadcrumbs.php`). The switch does not remove it; that
   belongs to the plan's "theme duplicate suppression" item. No such block was on the tested pages.
 - Other Joomla schema extensions, and SEO plugins beyond Yoast/Rank Math.
+
+## Phase 1, step 9 — theme duplicate suppression: breadcrumbs (2026-12-11)
+
+**Survey first** (sandbox, YOOtheme 5.0.56). YOOtheme prints structured data of its own in three places:
+
+| Source | Format | Duplicates the host? |
+|---|---|---|
+| Theme site breadcrumbs (setting, WP widget, Joomla breadcrumbs module) | JSON-LD `BreadcrumbList`, queued in `Metadata` as `script:schemaorg-breadcrumb` | WP: yes when Yoast/Rank Math print a BreadcrumbList. Joomla: no (core prints none) |
+| Builder **Breadcrumbs** element | RDFa `BreadcrumbList` in its markup | same as above |
+| Default post/page/article templates (no builder layout) | RDFa `Article` + `Person` | yes, but only on pages **without** a builder layout |
+
+Pages built with the builder (template or own layout) had no theme duplicates at all. Scope chosen
+with the user: **breadcrumbs only**; the `Article` RDFa on non-builder pages is documented below as
+a limit.
+
+**Rule.** The theme's breadcrumb schema steps aside when the host's final graph already has a
+`BreadcrumbList`, or when the page's "no structured data" switch is on. Otherwise it stays: on
+Joomla, or with Rank Math breadcrumbs off, it is the only one. The visible trail never changes.
+
+**How** (public YOOtheme APIs only, no copied theme templates):
+- `core/src/Schema/HostSchema.php` records the types of the host's final graph. On WordPress it
+  hooks `wpseo_schema_graph` (`PHP_INT_MAX`) and `rank_math/json_ld` (999); both run in `wp_head`,
+  before the body renders the breadcrumbs.
+- `core/src/Schema/ThemeSchema.php` holds the rule (`suppressBreadcrumbs()`) and `stripRdfa()`. It
+  removes `vocab`/`typeof`/`property` attributes inside tags and RDFa `<meta property>` tags, and
+  leaves text alone.
+- `yootheme/bootstrap.php` extends `YOOtheme\View` with two `addLoader()` filters:
+  - `~theme/templates/breadcrumbs`: after rendering, `Metadata::del('script:schemaorg-breadcrumb')`.
+    On WordPress it is printed later at `wp_footer`; on Joomla `del()` also unregisters the
+    WebAssetManager inline script.
+  - `*/elements/breadcrumbs/templates/template*`: the element's HTML goes through `stripRdfa()`.
+
+Unit tests: 6 new (51 in total).
+
+**Evidence.** `bin/check_schema.py` counts BreadcrumbList across JSON-LD **and** RDFa (optional
+5th argument = expected count; otherwise at most one). `absent` mode now also requires no
+schema.org RDFa. Fixtures: a Breadcrumbs element in the WP and Joomla test templates;
+`dev/fixtures/theme-breadcrumbs.php on|off` switches the theme's site breadcrumbs for the WP run.
+That setting lives in the theme mod `config`, not in the `yootheme` option; only that key is
+touched, and it is restored at exit.
+
+```
+event=seo_bridge.schema_check label=rankmath-breadcrumbs-element result=pass nodes=6
+event=seo_bridge.schema_check label=rankmath-breadcrumbs-theme result=pass nodes=6
+event=seo_bridge.schema_check label=yoast-breadcrumbs-element result=pass nodes=5
+event=seo_bridge.schema_check label=yoast-breadcrumbs-theme result=pass nodes=3
+event=seo_bridge.schema_check label=standalone-breadcrumbs-element result=pass nodes=0   (RDFa kept)
+event=seo_bridge.schema_check label=standalone-breadcrumbs-theme result=pass nodes=1     (JSON-LD kept)
+event=seo_bridge.schema_check label=yoast-no-schema-json-ld result=pass ld_json_blocks=0 rdfa_vocab=0
+event=seo_bridge.matrix overall_rc=0                (WP: 31 checks, 0 harness errors)
+event=seo_bridge.schema_check label=joomla-template-schema result=pass nodes=4           (element RDFa kept: 1)
+event=seo_bridge.schema_check label=joomla-no-schema-json-ld result=pass ld_json_blocks=0 rdfa_vocab=0
+event=seo_bridge.matrix host=joomla overall_rc=0
+```
+
+Negative control, with the suppression disabled in the deployed copy only (then restored):
+`neg-yoast-element … breadcrumbs=2` and `neg-yoast-theme … breadcrumbs=2`, both failing as expected.
+
+**Harness hardening.** One run showed Yoast still active during the Rank Math phase, and the theme
+setting not applied. The cause was a WP-CLI step that had failed silently (`wp()` swallowed errors),
+either a flaky `docker compose run` or another session using the shared sandbox at the same time.
+Now:
+- a failed `wp` command emits `event=seo_bridge.matrix_error` and aborts the run;
+- `use_host` verifies which SEO plugin is active;
+- an EXIT trap restores the fixture, the theme setting and Yoast.
+Three runs after the change: all 31 checks pass.
+
+**Not covered / limits:**
+- The `Article` + `Person` RDFa in YOOtheme's default templates, on pages **without** a builder
+  layout. With an SEO plugin they describe the page twice; Yoast calls it a WebPage, the theme an
+  Article. On WordPress those templates load through `get_template_part()`, which has no after-hook.
+  Removing them would need a whole-page output buffer, which was rejected for its risk with cache
+  plugins.
+- The Joomla breadcrumbs module was not rendered in the tested layout. Its JSON-LD path is the same
+  `~theme/templates/breadcrumbs` template, but it was only checked on WordPress.
+- On Joomla, the switch reaches a Breadcrumbs element only if it renders after the SEO element.
+  In the test template the SEO element comes first.
+- The shared sandbox's theme mod `config` lost a `"edge_images":"test"` key (owned by the YOOedge
+  Images tests) during this session. The fixture's read-modify-write keeps other keys (simulated
+  round-trip identical). The YOOedge test removes that key itself, but a concurrent-write race with
+  this fixture cannot be ruled out. It was not restored here.

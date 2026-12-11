@@ -11,7 +11,10 @@
 # With Yoast and Rank Math it also checks their JSON-LD graph (bin/check_schema.py): the page's
 # primary image and the article image follow og:image (bridge image, or the hand-set one).
 # Finally, with the element's "no structured data" switch on, the head keeps the bridge values and
-# the page prints no ld+json block at all.
+# the page prints no ld+json block and no RDFa at all.
+# Breadcrumbs: the post template holds a builder Breadcrumbs element (RDFa), and "sample-page" (no
+# builder layout) shows the theme's site breadcrumbs (JSON-LD), switched on for the run. Each page
+# must describe exactly one BreadcrumbList: the SEO plugin's when it has one, else the theme's.
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -21,6 +24,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 sandbox="${1:-$root/../page-builder/sandbox}"
 url="http://localhost:8080/static-test-post-14/"
 page_url="http://localhost:8080/seo-bridge-page/"
+plain_url="http://localhost:8080/sample-page/" # no builder layout: theme templates and breadcrumbs
 featured="test-image-6.jpg" # attachment 526, the post's featured image
 static="test-image-5.jpg"   # first other image in the library (proof-static-image.php)
 title_yoast="Bridge: Static test post 14 - YOOtheme Lab"
@@ -29,8 +33,18 @@ rc=0
 
 cd "$sandbox"
 
+# Runs WP-CLI in the sandbox. A failed command aborts the run with an error event: a silently
+# skipped step (plugin switch, fixture) would make later checks pass or fail for the wrong reason.
 wp() {
-	docker compose run --rm -T -v "$root/dev/fixtures:/fx:ro" wp-cli wp "$@" 2>/dev/null | grep -v '^Warning' || true
+	local err out rc=0
+	err="$(mktemp)"
+	out="$(docker compose run --rm -T -v "$root/dev/fixtures:/fx:ro" wp-cli wp "$@" 2>"$err")" || rc=$?
+	if ((rc != 0)); then
+		echo "event=seo_bridge.matrix_error rc=$rc cmd='wp $1 $2' stderr='$(grep -v '^Warning' "$err" | tail -n 1)'" >&2
+	fi
+	rm -f "$err"
+	[[ -z "$out" ]] || printf '%s\n' "$out" | grep -v '^Warning' || true
+	return "$rc"
 }
 
 check() {
@@ -49,6 +63,16 @@ use_host() {
 	yoast) wp plugin deactivate seo-by-rank-math >/dev/null && wp plugin activate wordpress-seo >/dev/null ;;
 	standalone) wp plugin deactivate seo-by-rank-math wordpress-seo >/dev/null ;;
 	esac
+
+	local active
+	active="$(wp plugin list --status=active --field=name | grep -E '^(wordpress-seo|seo-by-rank-math)$' | tr '\n' ' ' || true)"
+	local want=""
+	[[ "$1" == yoast ]] && want="wordpress-seo "
+	[[ "$1" == rankmath ]] && want="seo-by-rank-math "
+	if [[ "$active" != "$want" ]]; then
+		echo "event=seo_bridge.matrix_error host=$1 active_seo_plugins='$active'" >&2
+		exit 1
+	fi
 }
 
 # Post meta a user would set by hand in each plugin's post editor.
@@ -70,14 +94,31 @@ set_explicit() {
 }
 
 clear_explicit() {
-	local key
-	for key in rank_math_title rank_math_description rank_math_facebook_image_id rank_math_facebook_image \
-		_yoast_wpseo_title _yoast_wpseo_metadesc _yoast_wpseo_opengraph-image-id _yoast_wpseo_opengraph-image; do
-		wp post meta delete 540 "$key" >/dev/null
-	done
+	# One call; delete_post_meta() is a no-op for absent keys (wp post meta delete errors on them).
+	# shellcheck disable=SC2016 # PHP code: $key must reach PHP unexpanded
+	wp eval 'foreach (["rank_math_title", "rank_math_description", "rank_math_facebook_image_id",
+		"rank_math_facebook_image", "_yoast_wpseo_title", "_yoast_wpseo_metadesc",
+		"_yoast_wpseo_opengraph-image-id", "_yoast_wpseo_opengraph-image"] as $key) {
+		delete_post_meta(540, $key);
+	}' >/dev/null
 }
 
 wp eval-file /fx/setup-wp-page.php >/dev/null
+wp eval-file /fx/theme-breadcrumbs.php on >/dev/null
+# Leave the sandbox as found even when a step aborts: fixture, theme setting, Yoast active.
+# shellcheck disable=SC2329 # invoked by the EXIT trap below
+restore() {
+	wp eval-file /fx/theme-breadcrumbs.php off >/dev/null || true
+	wp eval-file /fx/setup-wp.php >/dev/null || true
+	wp plugin deactivate seo-by-rank-math >/dev/null || true
+	wp plugin activate wordpress-seo >/dev/null || true
+}
+trap restore EXIT
+
+# Breadcrumb count, JSON-LD and RDFa together, on every host (no JSON-LD expectations otherwise).
+breadcrumbs() {
+	"$root/bin/check_schema.py" "$1" "$2" - - 1 || rc=1
+}
 
 for host in rankmath yoast standalone; do
 	use_host "$host"
@@ -86,6 +127,8 @@ for host in rankmath yoast standalone; do
 
 	wp eval-file /fx/setup-wp.php >/dev/null
 	check "$host" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
+	breadcrumbs "$host-breadcrumbs-element" "$url"
+	breadcrumbs "$host-breadcrumbs-theme" "$plain_url"
 	schema "$host-schema" "$url" "$featured" "$featured"
 
 	wp eval-file /fx/proof-static-image.php >/dev/null
@@ -108,7 +151,5 @@ for host in rankmath yoast standalone; do
 	"$root/bin/check_schema.py" "$host-no-schema-json-ld" "$url" absent || rc=1
 done
 
-wp eval-file /fx/setup-wp.php >/dev/null
-use_host yoast
 echo "event=seo_bridge.matrix overall_rc=$rc"
 exit "$rc"
