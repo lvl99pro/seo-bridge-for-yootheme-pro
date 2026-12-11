@@ -4,7 +4,7 @@ Open-source bridge (MIT) between YOOtheme Pro and the SEO plugin your site alrea
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** 0.2.0 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.2.0). It has been tested on WordPress
+**Status:** 0.2.1 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.2.1). It has been tested on WordPress
 (Yoast, Rank Math, All in One SEO, SEOPress, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
@@ -21,7 +21,14 @@ outputs its structured data.
   **System - SEO Bridge for YOOtheme Pro** in the plugin manager.
 
 Check the download against `SHA256SUMS` (`sha256sum -c SHA256SUMS`). Requirements: PHP 8.1+ and
-YOOtheme Pro 5.
+YOOtheme Pro 5.0.53 or later.
+
+**Security floor.** YOOtheme Pro 5.0.0–5.0.52 have an unauthenticated remote code execution in
+the image handler (CVE-2026-102785, CVSS 10). The bridge turns builder image paths into URLs
+through that code, so on those versions it stays off: no element, no head tags, no structured
+data. Administrators who may update the theme (WordPress) or manage extensions (Joomla) see a
+notice, and the log gets `event=seo_bridge.unsupported_yootheme level=WARN`. Update YOOtheme Pro
+first; the bridge turns itself back on.
 Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-12-10-seo-bridge-plan.md).
 
 ## Use

@@ -1241,3 +1241,32 @@ BreadcrumbList plus the bridge's Event, Product, Bakery and VideoObject merged i
 
 The merge into AIOSEO's graph (escaped smart tags, `mainEntityOfPage` to `#webpage`) keeps every
 type valid; the merchant listing still needs an image on a public URL (open item).
+
+## Phase 4, step 3 — security floor YOOtheme Pro 5.0.53 (0.2.1, 2026-12-11)
+
+YOOtheme Pro 5.0.0–5.0.52 have an unauthenticated RCE in the image handler (CVE-2026-102785,
+CVSS 10); the bridge calls `Url::to` on builder image paths, so below 5.0.53 it now stays off.
+Rule in `core/src/ThemeVersion.php` (unit-tested; unknown or malformed version fails closed).
+
+- WordPress reads `app(Config)->get('theme.version')` at `after_setup_theme` 20.
+- Joomla cannot: YOOtheme fills the Joomla theme config in `ThemeLoader::initTheme`, after
+  `onAfterInitialise`, so the value is `null` there (first attempt switched the bridge off on
+  5.0.56 — the matrix caught it). It reads `templates/yootheme/templateDetails.xml` instead, and
+  before the "is YOOtheme booted" test, because the administrator dashboard does not boot YOOtheme
+  and that is where the notice must show.
+
+Evidence on the sandbox (YOOtheme 5.0.56):
+
+| Check | WordPress | Joomla |
+|---|---|---|
+| Matrix on a supported version | 58/58 | 9/9 |
+| Front end faking 5.0.52 | no bridge title, page 200 | no bridge title, no typed nodes, page 200 |
+| Faking 5.0.53 | bridge on | — |
+| Admin notice, logged-in admin | shown | shown (system warning) |
+| Login screen | no notice | no notice |
+| Log | one `seo_bridge.unsupported_yootheme level=WARN version=5.0.52` per admin request | same |
+
+How the old version was faked without touching other sandbox users: WordPress — mu-plugin
+`dev/fixtures/fake-yootheme-version.php`, active only for requests with the header
+`X-Seo-Bridge-Fake-Yootheme`; Joomla — the template manifest's `<version>` swapped for the run and
+restored by a trap (only the bridge reads it at runtime).

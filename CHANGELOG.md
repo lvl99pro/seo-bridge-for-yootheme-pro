@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] — 2026-12-11
+
+### Security
+
+- Refuses to run on YOOtheme Pro below **5.0.53**: 5.0.0–5.0.52 have an unauthenticated remote
+  code execution in the image handler (CVE-2026-102785, CVSS 10), and the bridge resolves builder
+  image paths through it. On those versions the plugin registers no element and prints nothing;
+  an unknown version is treated the same way. Administrators allowed to update the theme
+  (WordPress) or manage extensions (Joomla) see a notice — never on the login screen — and admin
+  requests log `event=seo_bridge.unsupported_yootheme level=WARN version=… minimum=5.0.53`.
+  WordPress reads the version from YOOtheme's config; Joomla from the template manifest, because
+  YOOtheme fills its Joomla theme config only after the bridge has to boot.
+
 ## [0.2.0] — 2026-12-11
 
 ### Added

@@ -19,6 +19,7 @@ use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\GraphEnricher;
 use SeoBridge\Core\Schema\TypedNodes;
+use SeoBridge\Core\ThemeVersion;
 use Throwable;
 use YOOtheme\Url;
 
@@ -55,6 +56,9 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
     private bool $booted = false;
 
+    /** YOOtheme Pro version the bridge refused to run on (administrator requests only) */
+    private ?string $refused = null;
+
     /** @var list<array<string, mixed>> typed nodes queued for this request */
     private array $typed = [];
 
@@ -75,8 +79,11 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
         // The builder (customizer, layout saves) runs in the administrator: the elements must be
         // registered there too, or it shows them as unknown ("?") and cannot edit them.
-        if ($app === null || !($site || $app->isClient('administrator')) || !function_exists('YOOtheme\app')) {
-            return;
+        // Not app(Config)->get('theme.version'): YOOtheme fills the Joomla theme config later.
+        $manifest = JPATH_ROOT . '/templates/yootheme/templateDetails.xml';
+
+        if ($app === null || !($site || $app->isClient('administrator')) || !is_file($manifest)) {
+            return; // YOOtheme Pro is not installed.
         }
 
         spl_autoload_register(static function (string $class): void {
@@ -91,9 +98,54 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
             }
         });
 
+        // Checked before YOOtheme's own boot test: the administrator dashboard does not boot YOOtheme,
+        // and that is where the notice must show.
+        $version = ThemeVersion::fromManifest(file_get_contents($manifest));
+
+        if (!ThemeVersion::supported($version)) {
+            $this->refuse($app, $version);
+
+            return;
+        }
+
+        if (!function_exists('YOOtheme\app')) {
+            return; // YOOtheme is not booted on this administrator screen.
+        }
+
         app()->load(dirname(__DIR__, 2) . '/yootheme/bootstrap.php');
         // Head and schema output: front end only.
         $this->booted = $site;
+    }
+
+    /**
+     * Stays off on a YOOtheme Pro version with the image handler RCE (see ThemeVersion): no element,
+     * no head output. The WARN goes to the log on administrator requests only, so the front end of
+     * an outdated site does not flood it; the notice waits for onBeforeRender (identity loaded) and
+     * is shown only to users who may manage extensions, never on the login screen.
+     */
+    private function refuse(CMSApplicationInterface $app, mixed $version): void
+    {
+        if (!$app->isClient('administrator')) {
+            return;
+        }
+
+        error_log(ThemeVersion::logLine($version));
+        $this->refused = is_string($version) && $version !== '' ? $version : '(unknown version)';
+    }
+
+    private function noticeRefused(): void
+    {
+        $app = $this->getApplication();
+
+        if ($this->refused === null || $app === null || $app->getIdentity()?->authorise('core.manage', 'com_installer') !== true) {
+            return;
+        }
+
+        $app->enqueueMessage(htmlspecialchars(sprintf(
+            'SEO Bridge for YOOtheme Pro is inactive: YOOtheme Pro %1$s has a critical security vulnerability (CVE-2026-102785). Update YOOtheme Pro to %2$s or later.',
+            $this->refused,
+            ThemeVersion::MINIMUM,
+        ), ENT_QUOTES, 'UTF-8'), 'warning');
     }
 
     public function onBeforeCompileHead(): void
@@ -157,6 +209,8 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
     public function onBeforeRender(): void
     {
+        $this->noticeRefused();
+
         if ($this->booted && Collector::get()?->noSchema === true) {
             $this->removeCoreSchema();
         }

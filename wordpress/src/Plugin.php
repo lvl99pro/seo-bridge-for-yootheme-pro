@@ -9,6 +9,7 @@ use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\HostSchema;
 use SeoBridge\Core\Schema\PrimaryImage;
 use SeoBridge\Core\Schema\TypedNodes;
+use SeoBridge\Core\ThemeVersion;
 use SeoBridge\WordPress\Hosts\Aioseo;
 use SeoBridge\WordPress\Hosts\SeoPress;
 use Throwable;
@@ -34,6 +35,14 @@ final class Plugin
         add_action('after_setup_theme', static function () use ($dir): void {
             if (!function_exists('YOOtheme\app')) {
                 return; // YOOtheme Pro is not the active theme.
+            }
+
+            $version = app(Config::class)->get('theme.version');
+
+            if (!ThemeVersion::supported($version)) {
+                self::refuse($version);
+
+                return;
             }
 
             app()->load($dir . '/yootheme/bootstrap.php');
@@ -195,6 +204,36 @@ final class Plugin
         $uri = $_SERVER['REQUEST_URI'] ?? '';
 
         return is_string($uri) ? (string) strtok($uri, '?') : '';
+    }
+
+    /**
+     * Stays off on a YOOtheme Pro version with the image handler RCE (see ThemeVersion): no element,
+     * no head output. Admins see why; the WARN goes to the log on admin requests only, so the front
+     * end of an outdated site does not flood it.
+     */
+    private static function refuse(mixed $version): void
+    {
+        if (!is_admin()) {
+            return;
+        }
+
+        error_log(ThemeVersion::logLine($version));
+
+        add_action('admin_notices', static function () use ($version): void {
+            if (!current_user_can('update_themes')) {
+                return;
+            }
+
+            printf(
+                '<div class="notice notice-error"><p>%s</p></div>',
+                esc_html(sprintf(
+                    /* translators: 1: installed YOOtheme Pro version, 2: minimum version */
+                    __('SEO Bridge for YOOtheme Pro is inactive: YOOtheme Pro %1$s has a critical security vulnerability (CVE-2026-102785). Update YOOtheme Pro to %2$s or later.', 'seo-bridge-for-yootheme-pro'),
+                    is_string($version) && $version !== '' ? $version : '(unknown version)',
+                    ThemeVersion::MINIMUM,
+                )),
+            );
+        });
     }
 
     /**
