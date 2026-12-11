@@ -1077,3 +1077,49 @@ page URL, for both CMSs. Unit test: no `<` left in the encoded nodes.
 - the clean install has no SEO plugin (the hosts are covered by the sandbox matrices);
 - the request-path encoding was not exercised live (unit test only);
 - nothing is published.
+
+## Phase 3, step 13 — the Schema element in the Joomla builder UI (2026-12-11)
+
+**Goal:** edit the Schema element in the real Joomla customizer, as already done on WordPress.
+
+**Bug found (affects 0.1.0):**
+
+- the customizer showed `seo_bridge` and `seo_schema` as unknown `?` elements, so they could
+  not be added or edited on Joomla;
+- cause: the system plugin loaded the YOOtheme module (`yootheme/bootstrap.php`) only for the
+  site client, but the builder runs in the administrator (`com_ajax` customizer + its AJAX
+  calls);
+- the element list reaches the customizer as `window.yootheme.builder.elements`, written by
+  YOOtheme's `LoadBuilderData` listener from `Builder::getTypes()` — not by `builder/schema`.
+
+**Fix:** `SeoBridge::onAfterInitialise` loads the module for the site and the administrator,
+but `booted` (head and schema output) stays site-only.
+
+**Evidence (headed browser, Joomla sandbox):**
+
+- after the fix, `yootheme.builder.elements` has 63 types, including `seo_bridge` and
+  `seo_schema` in the System group; the template shows "SEO" and four "Schema" items with
+  their icons;
+- show/hide: Product shows only Name, Description, Image, Brand, SKU, GTIN; switching to Event
+  shows only the Event fields; back to Product restores them;
+- edit + Save Layout: name "UI mug", price "12,50", currency "usd" → front end
+  `"name": "UI mug"`, `"price": "12.50"`, `"priceCurrency": "USD"`;
+- fixture restored by the Joomla matrix (pass, including `--product "Bridge test mug"`);
+- WP matrix pass; clean install `overall_rc=0`; pre-commit pass;
+- admin and site pages return 200 with no PHP warnings from the plugin.
+
+**Not covered:** adding a new Schema element through "Add element" (only existing ones were
+edited); the clean install does not open the Joomla customizer.
+
+## Release 0.1.1 — Joomla builder fix (2026-12-11)
+
+Patch release for the step 13 bug. Version bumped in both manifests, README and CHANGELOG.
+Two builds gave identical sums:
+
+```
+932ebc4d587eb6f8a9f492f44fd64bac364c096a1390c3c0748fa06cb5e73fe3  seo-bridge-joomla-0.1.1.zip
+11abf99b7ed5bf1c27c9b6d796910d38f02042838d5d6b4747726fdb3c34e55e  seo-bridge-wordpress-0.1.1.zip
+```
+
+Clean install from these zips: WP and Joomla plugins at 0.1.1, `overall_rc=0`, teardown done.
+Not published.

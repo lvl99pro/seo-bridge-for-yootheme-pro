@@ -71,8 +71,11 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
     public function onAfterInitialise(): void
     {
         $app = $this->getApplication();
+        $site = $app?->isClient('site') === true;
 
-        if ($app === null || !$app->isClient('site') || !function_exists('YOOtheme\app')) {
+        // The builder (customizer, layout saves) runs in the administrator: the elements must be
+        // registered there too, or it shows them as unknown ("?") and cannot edit them.
+        if ($app === null || !($site || $app->isClient('administrator')) || !function_exists('YOOtheme\app')) {
             return;
         }
 
@@ -89,7 +92,8 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         });
 
         app()->load(dirname(__DIR__, 2) . '/yootheme/bootstrap.php');
-        $this->booted = true;
+        // Head and schema output: front end only.
+        $this->booted = $site;
     }
 
     public function onBeforeCompileHead(): void

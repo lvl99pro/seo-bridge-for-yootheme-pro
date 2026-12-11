@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] — 2026-12-11
+
+### Fixed
+
+- Joomla: the SEO and Schema elements showed as unknown (`?`) in the builder, because the
+  plugin registered them only on the site; they are now registered in the administrator too.
+
 ## [0.1.0] — 2026-12-11
 
 First packaged version, for WordPress and Joomla.
