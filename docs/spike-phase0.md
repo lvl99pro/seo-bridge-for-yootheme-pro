@@ -1108,8 +1108,13 @@ but `booted` (head and schema output) stays site-only.
 - WP matrix pass; clean install `overall_rc=0`; pre-commit pass;
 - admin and site pages return 200 with no PHP warnings from the plugin.
 
-**Not covered:** adding a new Schema element through "Add element" (only existing ones were
-edited); the clean install does not open the Joomla customizer.
+**Add element (follow-up, same day, on 0.1.1):** the element picker lists SEO and Schema in
+the System group; picking Schema adds it to the column and it opens with type Event and empty
+fields. The change was discarded (Cancel → OK); the front end kept one node of each type and
+the Joomla matrix passed. The only console errors are YOOtheme's own `customizer.js`
+("Permissions policy violation: unload"), not the plugin's.
+
+**Not covered:** the clean install does not open the Joomla customizer.
 
 ## Release 0.1.1 — Joomla builder fix (2026-12-11)
 
