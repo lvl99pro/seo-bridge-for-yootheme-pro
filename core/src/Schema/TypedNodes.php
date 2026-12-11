@@ -23,7 +23,7 @@ final class TypedNodes
     public static function build(array $elements, string $pageUrl, DateTimeZone $timezone, ?callable $absolute = null): array
     {
         $nodes = [];
-        $count = ['Event' => 0, 'Product' => 0];
+        $count = [];
 
         foreach ($elements as $props) {
             $type = is_string($props['schema_type'] ?? null) ? $props['schema_type'] : 'Event';
@@ -32,6 +32,7 @@ final class TypedNodes
             $node = match ($type) {
                 'Event' => EventSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
                 'Product' => ProductSchema::fromProps($props, $pageUrl, $timezone, $index, $absolute),
+                'LocalBusiness' => LocalBusinessSchema::fromProps($props, $pageUrl, $index, $absolute),
                 default => null,
             };
 
@@ -48,6 +49,10 @@ final class TypedNodes
      * Appends the nodes to a host graph. Each gets `mainEntityOfPage` → the host's page node @id.
      * A list graph (Yoast, Joomla) gets them appended; an entity-keyed graph (Rank Math) gets them
      * under "seoBridge…" keys.
+     *
+     * A business the host already describes under the same name is skipped: what was configured
+     * in the SEO plugin wins, and the same business twice is a duplicate. Another name is another
+     * location and is kept.
      *
      * @param array<mixed>               $graph
      * @param list<array<string, mixed>> $nodes
@@ -66,8 +71,19 @@ final class TypedNodes
         }
 
         $isList = array_is_list($graph);
+        $hostBusinesses = [];
+
+        foreach ($graph as $node) {
+            if (is_array($node) && is_string($node['name'] ?? null) && self::isBusiness($node)) {
+                $hostBusinesses[] = mb_strtolower(trim($node['name']));
+            }
+        }
 
         foreach ($nodes as $i => $node) {
+            if (self::isBusiness($node) && is_string($node['name'] ?? null) && in_array(mb_strtolower(trim($node['name'])), $hostBusinesses, true)) {
+                continue;
+            }
+
             if ($pageId !== null) {
                 $node['mainEntityOfPage'] = ['@id' => $pageId];
             }
@@ -80,6 +96,14 @@ final class TypedNodes
         }
 
         return $graph;
+    }
+
+    /** @param array<mixed> $node */
+    private static function isBusiness(array $node): bool
+    {
+        $types = is_array($node['@type'] ?? null) ? $node['@type'] : [$node['@type'] ?? null];
+
+        return array_intersect(LocalBusinessSchema::TYPES, array_filter($types, 'is_string')) !== [];
     }
 
     /** @param array<mixed> $node */

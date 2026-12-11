@@ -2,7 +2,7 @@
 """Asserts the JSON-LD graph of a page rendered with SEO Bridge.
 
 Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffix> [<breadcrumbs>]
-                       [--event <name>] [--product <name>]
+                       [--event <name>] [--product <name>] [--business <name>]
        check_schema.py <label> <url> absent
 
 --event asserts exactly one Event named <name>, valid for Google's Event rich result: ISO 8601
@@ -10,6 +10,8 @@ startDate with an offset, a Place with an address or a VirtualLocation with a UR
 URLs, and mainEntityOfPage pointing at the page node when the graph has one.
 --product asserts exactly one Product named <name> with an Offer carrying a numeric price (dot
 decimal) and an ISO 4217 currency, absolute image/offer URLs and the same mainEntityOfPage link.
+--business asserts exactly one bridge business node (@id ending in #localbusiness) named <name>,
+with a street or a city, an absolute url, well-formed opening hours and geo, and the same link.
 
 "absent" asserts the page prints no ld+json block and no schema.org RDFa at all (the "no structured
 data" switch). <breadcrumbs> asserts how many BreadcrumbList the page describes, JSON-LD and RDFa
@@ -136,6 +138,40 @@ def product_failures(nodes: list[dict], pages: list[dict], name: str) -> list[st
     return failures
 
 
+HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def business_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]:
+    found = [n for n in nodes if str(n.get("@id", "")).endswith("#localbusiness")]
+    if len(found) != 1 or found[0].get("name") != name:
+        return [f"businesses={[b.get('name') for b in found]!r} expected={name!r}"]
+    business, failures = found[0], []
+    address = business.get("address") or {}
+    if not (address.get("streetAddress") or address.get("addressLocality")):
+        failures.append("business_address=missing")
+    if not str(business.get("url", "")).startswith(("http://", "https://")):
+        failures.append(f"business_url={business.get('url')!r}")
+    for spec in business.get("openingHoursSpecification", []):
+        if not (
+            spec.get("dayOfWeek")
+            and HHMM.match(str(spec.get("opens")))
+            and HHMM.match(str(spec.get("closes")))
+        ):
+            failures.append(f"business_hours={spec!r}")
+    # Rank Math writes the coordinates as strings; schema.org reads numeric text as a number.
+    geo = business.get("geo")
+    if geo is not None and not all(
+        re.match(r"^-?\d{1,3}\.\d{5,}$", str(geo.get(k, "")))
+        for k in ("latitude", "longitude")
+    ):
+        failures.append(f"business_geo={geo!r}")
+    if pages and (business.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
+        "@id"
+    ):
+        failures.append(f"business_main_entity={business.get('mainEntityOfPage')!r}")
+    return failures
+
+
 def option(name: str) -> str | None:
     if name not in sys.argv:
         return None
@@ -148,6 +184,7 @@ def option(name: str) -> str | None:
 def main() -> int:
     event_name = option("--event")
     product_name = option("--product")
+    business_name = option("--business")
     label, url = sys.argv[1:3]
     html = fetch(url)
     if sys.argv[3:4] == ["absent"]:
@@ -209,6 +246,8 @@ def main() -> int:
         failures += event_failures(nodes, pages, event_name)
     if product_name is not None:
         failures += product_failures(nodes, pages, product_name)
+    if business_name is not None:
+        failures += business_failures(nodes, pages, business_name)
 
     result = "pass" if not failures else "fail"
     print(

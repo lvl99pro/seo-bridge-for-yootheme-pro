@@ -60,6 +60,19 @@ $elements = [
         'product_offer_condition' => 'used',
         'product_offer_valid_until' => '2027-12-31',
     ]],
+    // Schema element, type LocalBusiness (Bakery): hours in the typed format, geo with comma decimal.
+    ['type' => 'seo_schema', 'props' => [
+        'schema_type' => 'LocalBusiness',
+        'business_type' => 'Bakery',
+        'business_name' => 'Bridge test bakery',
+        'business_street' => 'Rua XV de Novembro, 100',
+        'business_locality' => 'Curitiba',
+        'business_country' => 'BR',
+        'business_telephone' => '+55 41 3333-4444',
+        'business_latitude' => '-25,428954',
+        'business_longitude' => '-49.273251',
+        'business_hours' => "Mo-Fr 07:00-19:00\nSa 07:00-12:00\nSu closed",
+    ]],
     // Builder Breadcrumbs element: RDFa BreadcrumbList (Joomla core prints none, so it is kept).
     ['type' => 'breadcrumbs', 'props' => new stdClass()],
 ];

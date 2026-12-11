@@ -33,6 +33,18 @@ final class TypedNodesTest extends TestCase
         self::assertSame([self::PAGE . '#event', self::PAGE . '#product', self::PAGE . '#product-2'], array_column($nodes, '@id'));
     }
 
+    public function testHostBusinessWithTheSameNameWins(): void
+    {
+        $graph = [['@type' => 'WebPage', '@id' => self::PAGE], ['@type' => ['Organization', 'Bakery'], 'name' => 'Corner Bakery']];
+        $ours = [
+            ['@type' => 'Bakery', '@id' => 'b1', 'name' => ' corner bakery '],
+            ['@type' => 'Bakery', '@id' => 'b2', 'name' => 'Corner Bakery Downtown'],
+            ['@type' => 'Event', '@id' => 'e1', 'name' => 'Corner Bakery'],
+        ];
+
+        self::assertSame(['b2', 'e1'], array_column(array_slice(TypedNodes::merge($graph, $ours), 2), '@id'));
+    }
+
     public function testUnknownTypeIsIgnored(): void
     {
         self::assertSame([], TypedNodes::build([['schema_type' => 'Recipe'] + self::event('A')], self::PAGE, new DateTimeZone('UTC')));

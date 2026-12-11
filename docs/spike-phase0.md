@@ -800,3 +800,61 @@ core schemaorg graph and in standalone mode (core plugin off).
 - negative control: `--product "Wrong name"` fails (`products=['Bridge test mug']`).
 
 **Not covered:** the Joomla builder UI (as before, Joomla is fixture-only).
+
+## Phase 3, step 8 — typed schema: LocalBusiness (2026-12-11)
+
+**Requirements** (Google's local business docs, read 2026-12-11):
+
+- **required:** `name` and `address`;
+- **recommended:** `geo` (at least 5 decimals), `openingHoursSpecification`, `telephone` with the
+  country code, `priceRange` (under 100 characters), `url`, `image`, and `menu` / `servesCuisine`
+  for food businesses;
+- use the most specific subtype;
+- ratings and reviews only on sites that review *other* businesses.
+
+**Rule chosen.** The node is output only with a name and a street or a city, the same rule as the
+Event's Place. It has no rating or review fields. `@type` comes from a 25-entry subtype select
+(Restaurant, Bakery, Dentist, Store…; unknown → `LocalBusiness`). `url` defaults to the page.
+Coordinates need both values in range with at least 5 decimals, otherwise `geo` is left out.
+
+**Opening hours** (`core/src/Schema/OpeningHours.php`) are typed one group per line, using
+schema.org's day codes. Each line becomes one or more `OpeningHoursSpecification`:
+
+| Line | Output |
+|---|---|
+| `Mo-Fr 09:00-18:00` | Monday…Friday, 09:00–18:00 |
+| `Sa 09:00-12:00, 14:00-17:00` | two specs for Saturday |
+| `Mo,We,Fr 08:00-12:00`, `Sa-Mo …` | lists and wrapping ranges |
+| `Sa 22:00-03:00` | one spec, closes after midnight (Google's late-night form) |
+| `Su closed` | opens = closes = `00:00` (Google's closed-all-day form) |
+| `Mo-Su 24h` | `00:00`–`23:59` (Google's all-day form) |
+
+A line that does not parse is dropped and the others are kept, because one typo must not erase
+the whole week.
+
+**Duplicates.** `TypedNodes::merge` skips the bridge's business when the host graph already has a
+business node **with the same name** (case-insensitive). The SEO plugin's configuration wins, and
+the same business twice is a duplicate. A different name means another location and is kept.
+This is covered by a unit test only: the sandbox's hosts print no business node (Yoast is set to
+"company" with no local add-on; Rank Math Local SEO is not configured).
+
+**UI.** Type "Local business" shows only the business fields (Content / Location / a new **Hours**
+tab). The subtype select lists the 25 types. This was checked in the builder without saving.
+
+**Evidence:**
+
+- PHPUnit 93/93 (`OpeningHoursTest`, `LocalBusinessSchemaTest`, merge dedup);
+- PHPStan max: 0 errors;
+- WP matrix 34/34 and Joomla matrix pass. Both fixtures add a Bakery, and `check_schema.py
+  --business` checks the address, absolute url, hours (HH:MM), geo and `mainEntityOfPage`;
+- negative control: `--business "Wrong"` fails.
+
+**Finding.** Rank Math writes `geo.latitude` / `longitude` as strings (`"-25.428954"`). schema.org
+reads numeric text as a number, so the check accepts both forms.
+
+**Incident (not SEO Bridge).** One Joomla run returned HTTP 500 site-wide: another project's
+plugin (Layout Sync) was missing `core/Diff.php` in the shared sandbox, mid-deploy. The run passed
+on retry once that deploy finished. Nothing was changed in the other plugin.
+
+**Not covered:** a Rich Results Test on the business, the live host dedup (it needs a host
+configured with a business), and the merchant-listing image on a public URL (step 6).
