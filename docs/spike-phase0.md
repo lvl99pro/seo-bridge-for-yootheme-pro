@@ -660,3 +660,26 @@ reload, Type shows "Event" and the dynamic binding is kept.
 Re-run after the fix: WP matrix 34/34, Joomla matrix pass, pre-commit pass.
 
 **Not covered:** the Joomla builder UI (only fixtures on Joomla).
+
+## Phase 3, step 3 — Google Rich Results Test on the Event (2026-12-11)
+
+**Method.** Code mode on search.google.com/test/rich-results, no login. The input was the
+JSON-LD block (5.8 KB) of the sandbox post "Static test post 14" with Yoast active. It holds
+test data only: localhost:8080 and example.test URLs, no names, no emails. The URL mode was not
+used, because the sandbox is not publicly reachable.
+
+**Result: 3 valid items** (Article, Breadcrumbs, **Event**). No critical errors. The Event
+qualifies for the rich result.
+
+The Event has 7 non-critical warnings:
+
+| Warning | Cause | Action |
+|---|---|---|
+| `organizer`, `description`, `performer` missing | the fixture leaves these fields empty; the element supports all three | none |
+| `image` URL invalid | `localhost` is not a public URL | none (test artifact) |
+| `offers.url` invalid | `example.test` is a reserved domain | none (test artifact) |
+| `offers.availability` missing | **the element has no field for it** | candidate: a select (InStock / SoldOut / PreOrder) |
+| `offers.validFrom` missing | **the element has no field for it** | candidate: a datetime field |
+
+**Not covered:** the URL mode (it needs a public page, e.g. through a tunnel). The Article
+warnings come from Yoast's own node and test data (empty author), not from the bridge.
