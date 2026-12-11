@@ -27,6 +27,7 @@ return [
         'schema_type' => 'Event',
         'event_status' => 'scheduled',
         'event_attendance' => 'offline',
+        'event_offer_availability' => '',
     ],
     'templates' => [
         'render' => __DIR__ . '/templates/template.php',
@@ -71,6 +72,18 @@ return [
         'event_offer_url' => $text('Tickets URL'),
         'event_offer_price' => $text('Price'),
         'event_offer_currency' => $text('Currency', 'Three-letter code, e.g. BRL.'),
+        'event_offer_availability' => [
+            'label' => 'Availability',
+            'type' => 'select',
+            'options' => [
+                'Not specified' => '',
+                'In stock' => 'in_stock',
+                'Limited' => 'limited',
+                'Pre-order' => 'pre_order',
+                'Sold out' => 'sold_out',
+            ],
+        ],
+        'event_offer_valid_from' => $text('On sale from', 'YYYY-MM-DD, optionally with time, when tickets go on sale.'),
         'event_organizer' => $text('Organizer'),
         'event_performer' => $text('Performer'),
         'name' => '${builder.name}',
@@ -83,7 +96,7 @@ return [
             'fields' => [
                 ['title' => 'Content', 'fields' => ['schema_type', 'event_name', 'event_start', 'event_end', 'event_description', 'event_image', 'event_status', 'event_attendance']],
                 ['title' => 'Location', 'fields' => ['event_location_name', 'event_street', 'event_locality', 'event_postal_code', 'event_region', 'event_country', 'event_online_url']],
-                ['title' => 'Tickets', 'fields' => ['event_offer_url', 'event_offer_price', 'event_offer_currency', 'event_organizer', 'event_performer']],
+                ['title' => 'Tickets', 'fields' => ['event_offer_url', 'event_offer_price', 'event_offer_currency', 'event_offer_availability', 'event_offer_valid_from', 'event_organizer', 'event_performer']],
                 '${builder.advanced}',
             ],
         ],

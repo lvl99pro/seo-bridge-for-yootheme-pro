@@ -35,6 +35,8 @@ $elements = [
         'event_offer_url' => 'https://example.test/tickets',
         'event_offer_price' => '45,50',
         'event_offer_currency' => 'BRL',
+        'event_offer_availability' => 'in_stock',
+        'event_offer_valid_from' => '2027-03-01 10:00',
     ], 'source' => $src(['event_name' => $bind('title')])],
     // Builder Breadcrumbs element: RDFa BreadcrumbList, a duplicate when the SEO plugin has one.
     ['type' => 'breadcrumbs', 'props' => new stdClass()],

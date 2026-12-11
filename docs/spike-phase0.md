@@ -683,3 +683,25 @@ The Event has 7 non-critical warnings:
 
 **Not covered:** the URL mode (it needs a public page, e.g. through a tunnel). The Article
 warnings come from Yoast's own node and test data (empty author), not from the bridge.
+
+## Phase 3, step 4 — complete the Offer (2026-12-11)
+
+These are the two real gaps the Rich Results Test found. The Tickets tab gets two new fields:
+
+- **Availability**: a select with Not specified / In stock / Limited / Pre-order / Sold out,
+  which maps to `https://schema.org/InStock`, `LimitedAvailability`, `PreOrder` and `SoldOut`.
+  The default is *Not specified*, and then the key is left out: claiming that tickets are
+  available is a promise, so the bridge never assumes it.
+- **On sale from**: a date, giving `validFrom`. It is parsed like the start date (the site time
+  zone when no offset is given). Free text is dropped.
+
+Unknown values are dropped one by one, and the Offer keeps its other keys. Evidence:
+
+- PHPUnit 71/71 (the optional-fields test and the bad-values test cover both fields);
+- PHPStan max: 0 errors;
+- WP matrix 34/34 and Joomla matrix pass;
+- live post 14 prints an Offer with `availability: InStock` and
+  `validFrom: 2027-03-01T10:00:00+00:00`.
+
+**Not covered:** no new Rich Results run (the two fields follow Google's documented format);
+the Joomla fixture has no Offer.

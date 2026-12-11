@@ -122,6 +122,8 @@ final class EventSchemaTest extends TestCase
             'event_offer_url' => 'https://example.test/tickets',
             'event_offer_price' => '45,50',
             'event_offer_currency' => 'brl',
+            'event_offer_availability' => 'pre_order',
+            'event_offer_valid_from' => '2027-01-10 09:00',
             'event_organizer' => 'Music Society',
             'event_performer' => 'City Orchestra',
         ] + self::minimal());
@@ -143,6 +145,8 @@ final class EventSchemaTest extends TestCase
             'url' => 'https://example.test/tickets',
             'price' => '45.50',
             'priceCurrency' => 'BRL',
+            'availability' => 'https://schema.org/PreOrder',
+            'validFrom' => '2027-01-10T09:00:00-03:00',
         ], $node['offers'] ?? null);
         self::assertSame(['@type' => 'Organization', 'name' => 'Music Society'], $node['organizer'] ?? null);
         self::assertSame(['@type' => 'PerformingGroup', 'name' => 'City Orchestra'], $node['performer'] ?? null);
@@ -155,9 +159,15 @@ final class EventSchemaTest extends TestCase
         self::assertArrayNotHasKey('endDate', $node ?? []);
     }
 
-    public function testBadPriceAndCurrencyAreDropped(): void
+    public function testBadOfferValuesAreDropped(): void
     {
-        $node = self::node(['event_offer_url' => 'https://example.test/t', 'event_offer_price' => 'free-ish', 'event_offer_currency' => 'reais'] + self::minimal());
+        $node = self::node([
+            'event_offer_url' => 'https://example.test/t',
+            'event_offer_price' => 'free-ish',
+            'event_offer_currency' => 'reais',
+            'event_offer_availability' => 'plenty',
+            'event_offer_valid_from' => 'next monday',
+        ] + self::minimal());
 
         self::assertSame(['@type' => 'Offer', 'url' => 'https://example.test/t'], $node['offers'] ?? null);
     }

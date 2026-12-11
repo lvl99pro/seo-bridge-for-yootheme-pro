@@ -33,6 +33,14 @@ final class EventSchema
         'mixed' => 'MixedEventAttendanceMode',
     ];
 
+    // Not specified ('') stays out of the node: claiming tickets are in stock is a promise.
+    private const AVAILABILITY = [
+        'in_stock' => 'InStock',
+        'limited' => 'LimitedAvailability',
+        'pre_order' => 'PreOrder',
+        'sold_out' => 'SoldOut',
+    ];
+
     /**
      * @param array<string, mixed>           $props
      * @param string                         $pageUrl  absolute URL of the page; the node's @id hangs off it
@@ -82,7 +90,7 @@ final class EventSchema
         $node['eventStatus'] = 'https://schema.org/' . self::STATUS[self::choice($props['event_status'] ?? null, self::STATUS, 'scheduled')];
         $node['location'] = $location;
 
-        if (($offer = self::offer($props, $absolute)) !== null) {
+        if (($offer = self::offer($props, $timezone, $absolute)) !== null) {
             $node['offers'] = $offer;
         }
 
@@ -139,7 +147,7 @@ final class EventSchema
      *
      * @return ?array<string, string>
      */
-    private static function offer(array $props, ?callable $absolute): ?array
+    private static function offer(array $props, DateTimeZone $timezone, ?callable $absolute): ?array
     {
         $url = self::url($props['event_offer_url'] ?? null, $absolute);
 
@@ -158,6 +166,17 @@ final class EventSchema
 
         if (preg_match('/^[A-Z]{3}$/', $currency)) {
             $offer['priceCurrency'] = $currency;
+        }
+
+        $availability = $props['event_offer_availability'] ?? null;
+
+        if (is_string($availability) && isset(self::AVAILABILITY[$availability])) {
+            $offer['availability'] = 'https://schema.org/' . self::AVAILABILITY[$availability];
+        }
+
+        // When tickets go on sale.
+        if (($validFrom = self::date($props['event_offer_valid_from'] ?? null, $timezone)) !== null) {
+            $offer['validFrom'] = $validFrom->format('c');
         }
 
         return $offer;
