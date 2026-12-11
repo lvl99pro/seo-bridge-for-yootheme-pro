@@ -8,6 +8,8 @@
 #   3. values the user set by hand on the post in the SEO plugin win over the bridge;
 #   4. on page "seo-bridge-page" (its own builder layout, no template, no image of its own), the
 #      element in the page layout feeds the head and its image is added.
+# With Yoast and Rank Math it also checks their JSON-LD graph (bin/check_schema.py): the page's
+# primary image and the article image follow og:image (bridge image, or the hand-set one).
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -31,6 +33,12 @@ wp() {
 
 check() {
 	"$root/bin/check_head.py" "$@" || rc=1
+}
+
+# JSON-LD check, only where an SEO plugin prints a graph. Args: <label> <url> <page-img> <article-img>
+schema() {
+	[[ "$host" == standalone ]] && return 0
+	"$root/bin/check_schema.py" "$@" || rc=1
 }
 
 use_host() {
@@ -76,16 +84,20 @@ for host in rankmath yoast standalone; do
 
 	wp eval-file /fx/setup-wp.php >/dev/null
 	check "$host" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
+	schema "$host-schema" "$url" "$featured" "$featured"
 
 	wp eval-file /fx/proof-static-image.php >/dev/null
 	check "$host-bridge-image" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$static"
+	schema "$host-bridge-image-schema" "$url" "$static" "$static"
 
 	check "$host-page-layout" "$page_url" "Page: " "Static page description" "${title/Bridge: Static test post 14/Page: Bridge page fixture}" "$static"
+	schema "$host-page-layout-schema" "$page_url" "$static" -
 
 	if [[ "$host" != standalone ]]; then
 		set_explicit "$host"
 		check "$host-explicit-wins" "$url" "Custom title" "Description written by hand." \
 			"Custom title - YOOtheme Lab" "$featured"
+		schema "$host-explicit-wins-schema" "$url" "$featured" "$featured"
 		clear_explicit
 	fi
 done

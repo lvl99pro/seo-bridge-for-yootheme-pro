@@ -21,13 +21,13 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 
 | Path | What |
 |---|---|
-| `core/` | CMS-agnostic PHP (also meant for the static exporter) |
+| `core/` | CMS-agnostic PHP: page data, JSON-LD graph rules (also meant for the static exporter) |
 | `yootheme/` | YOOtheme module: the invisible "SEO" builder element |
 | `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, standalone) |
 | `joomla/plg_system_seobridge/` | Joomla system plugin adapter (standalone head + core schema.org graph) |
 | `bin/build.sh` | assembles installable plugins into `dist/` |
 | `bin/check_head.py` | end-to-end head assertions against a running site |
-| `bin/check_schema.py` | end-to-end JSON-LD assertions (no duplicates, absolute image URLs) |
+| `bin/check_schema.py` | end-to-end JSON-LD assertions (no duplicates, absolute image URLs, expected primary image) |
 | `bin/check_deps_age.py` | refuses a `composer.lock` with any package younger than 7 days |
 | `dev/fixtures/` | sandbox fixtures (templates, own-layout page/article, image proof) |
 | `dev/run-wp-matrix.sh`, `dev/run-joomla-matrix.sh` | end-to-end checks of every host on the sandbox |

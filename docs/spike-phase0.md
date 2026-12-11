@@ -351,3 +351,56 @@ so it clears that cache. Whether an editor's normal save clears it was **not ver
 - Rich Results Test / validator.schema.org (needs the public internet; only local parsing so far).
 - The plan's other phase 1 items: theme RDFa suppression (none found in this template) and a
   per-page "no schema" switch.
+
+## Phase 1, step 7 — Yoast and Rank Math JSON-LD graph (2026-12-10)
+
+**Problem found.** Both plugins build their schema image from the featured image, not from
+og:image. With the bridge image active:
+- Yoast: the WebPage, Article and `#primaryimage` ImageObject pointed at the featured image,
+  while `og:image` was the bridge image. On a page with no featured image there was no image node.
+- Rank Math: the same, and its ImageObject `@id` **is** the image URL, so every node that
+  references it (`primaryImageOfPage`, `BlogPosting.image`) carries the old URL as its key.
+
+**Fix.** `core/src/Schema/PrimaryImage.php` is pure and CMS-agnostic, with 7 unit tests. It makes
+the bridge image the page's primary image in a linked graph:
+- an existing primary ImageObject gets the new URL, `contentUrl` and dimensions. Its caption is
+  dropped, because it described the old picture;
+- when the `@id` was the URL (Rank Math), the `@id` and every `{"@id": …}` reference follow;
+- with no primary image, an ImageObject `#primaryimage` is created and linked from the page and
+  from Article-like nodes without an image;
+- `thumbnailUrl` strings that pointed at the old image are updated; array keys are kept (Rank Math
+  keys its entities by name).
+
+It runs under **the same rule as og:image**: not when the user set a social image by hand.
+- Yoast: `wpseo_schema_graph`, unless `_yoast_wpseo_opengraph-image(-id)` is set.
+- Rank Math: `rank_math/json_ld` at priority 120 (after its own entity hooks at 10 and 99),
+  unless `rank_math_facebook_image_id` is set.
+
+`bin/check_schema.py` now resolves `{"@id": …}` references to ImageObject nodes, and also checks
+that every ImageObject `url` / `contentUrl` is absolute.
+
+**Evidence** (`dev/run-wp-matrix.sh`, schema checks added for Yoast and Rank Math):
+
+```
+event=seo_bridge.schema_check label=rankmath-schema result=pass nodes=6
+event=seo_bridge.schema_check label=rankmath-bridge-image-schema result=pass nodes=6
+event=seo_bridge.schema_check label=rankmath-page-layout-schema result=pass nodes=6
+event=seo_bridge.schema_check label=rankmath-explicit-wins-schema result=pass nodes=6
+event=seo_bridge.schema_check label=yoast-schema result=pass nodes=5
+event=seo_bridge.schema_check label=yoast-bridge-image-schema result=pass nodes=5
+event=seo_bridge.schema_check label=yoast-page-layout-schema result=pass nodes=4
+event=seo_bridge.schema_check label=yoast-explicit-wins-schema result=pass nodes=5
+event=seo_bridge.matrix overall_rc=0   (20 checks: 12 head + 8 schema)
+```
+
+Negative control: with the bridge image active, expecting the featured image fails
+(`webpage_image=…test-image-5.jpg article_image=…test-image-5.jpg`), so the check discriminates.
+The Joomla matrix (5 checks) and `pre-commit run --all-files` also pass.
+
+`composer analyse` now passes `--memory-limit=1G`, like the pre-commit hook: the default 128M
+crashed a PHPStan worker once the new class was added.
+
+**Not covered:**
+- Rank Math's per-post Schema Generator entries (custom Article/Product schema saved on the post).
+- Yoast/Rank Math schema on archives, categories and the home page; only singular posts and pages.
+- Rich Results Test / validator.schema.org (needs the public internet).

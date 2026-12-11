@@ -6,6 +6,7 @@ namespace SeoBridge\WordPress;
 
 use SeoBridge\Core\Collector;
 use SeoBridge\Core\PageSeoData;
+use SeoBridge\Core\Schema\PrimaryImage;
 use Throwable;
 use WP_Post;
 use YOOtheme\Builder;
@@ -224,6 +225,8 @@ final class Plugin
             add_filter('wpseo_opengraph_image_width', static fn() => $meta['width'], 20);
             add_filter('wpseo_opengraph_image_height', static fn() => $meta['height'], 20);
             add_filter('wpseo_opengraph_image_type', static fn() => $meta['type'], 20);
+            // JSON-LD: the same image becomes the page's primary image, so schema matches og:image.
+            add_filter('wpseo_schema_graph', static fn($graph) => is_array($graph) ? PrimaryImage::apply($graph, $image, $meta) : $graph, 20);
         }
 
         if (!$explicit('_yoast_wpseo_twitter-image', '_yoast_wpseo_twitter-image-id')) {
@@ -331,6 +334,13 @@ final class Plugin
             });
 
             unset($prefix); // break the reference before the next iteration
+        }
+
+        // JSON-LD: Rank Math derives its primary image from the featured image, not from og:image.
+        // After its own entity hooks (10 and 99), make the bridge image the primary one.
+        if (!$explicit('rank_math_facebook_image_id')) {
+            $meta = self::imageMeta($image);
+            add_filter('rank_math/json_ld', static fn($graph) => is_array($graph) ? PrimaryImage::apply($graph, $image, $meta) : $graph, 120);
         }
     }
 

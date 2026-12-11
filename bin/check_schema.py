@@ -6,7 +6,8 @@ Usage: check_schema.py <label> <url> <webpage-image-suffix> <article-image-suffi
 Pass "-" as a suffix to skip that check. Checks:
 - every ld+json block parses; no two nodes share an @id; at most one WebPage and one Article;
 - every image / thumbnailUrl / primaryImageOfPage.url is absolute (http/https);
-- WebPage.primaryImageOfPage.url and Article.image end with the given suffixes.
+- WebPage.primaryImageOfPage and Article.image end with the given suffixes. Both may be a URL,
+  an inline ImageObject or an {"@id": ...} reference to an ImageObject node (Yoast, Rank Math).
 Prints one structured line; exit 1 on failure.
 """
 
@@ -49,6 +50,19 @@ def image_urls(node: dict) -> list[str]:
     return urls
 
 
+def image_of(value: object, by_id: dict[str, dict]) -> str:
+    """URL behind an image value: a string, an ImageObject, a reference, or a list of those."""
+    if isinstance(value, list):
+        return image_of(value[0], by_id) if value else ""
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        return ""
+    if set(value) == {"@id"}:
+        value = by_id.get(value["@id"], {})
+    return str(value.get("url") or value.get("contentUrl") or "")
+
+
 def main() -> int:
     label, url, page_suffix, article_suffix = sys.argv[1:5]
     nodes = nodes_of(url)
@@ -68,13 +82,23 @@ def main() -> int:
             if not image.startswith(("http://", "https://")):
                 failures.append(f"relative_url={image!r}")
 
+    by_id = {n["@id"]: n for n in nodes if isinstance(n.get("@id"), str)}
+    for node in nodes:
+        if types(node) & {"ImageObject"}:
+            for key in ("url", "contentUrl"):
+                value = node.get(key)
+                if isinstance(value, str) and not value.startswith(
+                    ("http://", "https://")
+                ):
+                    failures.append(f"relative_url={value!r}")
+
     if page_suffix != "-":
-        primary = (pages[0].get("primaryImageOfPage") or {}) if pages else {}
-        if not str(primary.get("url", "")).endswith(page_suffix):
-            failures.append(f"webpage_image={primary.get('url')!r}")
+        primary = image_of(pages[0].get("primaryImageOfPage"), by_id) if pages else ""
+        if not primary.endswith(page_suffix):
+            failures.append(f"webpage_image={primary!r}")
     if article_suffix != "-":
-        image = articles[0].get("image", "") if articles else ""
-        if not str(image).endswith(article_suffix):
+        image = image_of(articles[0].get("image"), by_id) if articles else ""
+        if not image.endswith(article_suffix):
             failures.append(f"article_image={image!r}")
 
     result = "pass" if not failures else "fail"
