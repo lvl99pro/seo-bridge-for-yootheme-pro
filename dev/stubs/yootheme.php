@@ -3,6 +3,8 @@
 // PHPStan stubs: only the YOOtheme Pro symbols SEO Bridge uses. Signatures copied from
 // YOOtheme Pro 5.0.56 (packages/builder, configuration, utils, application, builder-wordpress).
 // Never loaded at runtime.
+// Licence: these declarations follow YOOtheme Pro's licence (GPL-2.0-or-later), not the project's MIT
+// licence; they are dev-only and not part of the plugin packages.
 
 namespace YOOtheme {
     class Application

@@ -2,6 +2,8 @@
 
 // PHPStan stubs: only the Joomla symbols the SEO Bridge plugin class uses. Signatures follow
 // Joomla 5 (libraries/src, libraries/vendor/joomla). Never loaded at runtime.
+// Licence: these declarations follow Joomla's licence (GPL-2.0-or-later), not the project's MIT
+// licence; they are dev-only and not part of the plugin packages.
 
 namespace Joomla\Event {
     final class Priority

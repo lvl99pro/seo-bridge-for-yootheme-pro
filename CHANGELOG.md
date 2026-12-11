@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] — 2026-12-11
+
+### Changed
+
+- Licence: MIT (was GPL-2.0-or-later). The PHPStan stubs in `dev/stubs/` keep their upstream
+  licence; they are not part of the packages.
+
+### Added
+
+- CI on GitHub Actions: lockfile age, PHP syntax, shellcheck, PHPUnit, PHPStan, release build.
+
 ## [0.1.2] — 2026-12-11
 
 ### Fixed

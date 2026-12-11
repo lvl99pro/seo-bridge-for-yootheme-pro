@@ -3,10 +3,11 @@
 /**
  * Plugin Name:       SEO Bridge for YOOtheme Pro
  * Description:       Feeds your SEO plugin with values from YOOtheme Pro layouts and dynamic templates, and adds typed structured data (Event, Product, Local business, Video).
- * Version:           0.1.2
+ * Version:           0.1.3
  * Requires at least: 6.4
  * Requires PHP:      8.1
- * License:           GPL-2.0-or-later
+ * License:           MIT
+ * License URI:       https://opensource.org/license/mit
  * Text Domain:       seo-bridge-for-yootheme-pro
  */
 

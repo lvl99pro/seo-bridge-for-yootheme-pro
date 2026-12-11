@@ -2,8 +2,8 @@
 <extension type="plugin" group="system" method="upgrade">
     <name>System - SEO Bridge for YOOtheme Pro</name>
     <author>SEO Bridge contributors</author>
-    <version>0.1.2</version>
-    <license>GPL-2.0-or-later</license>
+    <version>0.1.3</version>
+    <license>MIT</license>
     <description>Feeds the page head with values from YOOtheme Pro layouts and dynamic templates, and adds typed structured data (Event, Product, Local business, Video).</description>
     <namespace path="src">Joomla\Plugin\System\SeoBridge</namespace>
     <files>

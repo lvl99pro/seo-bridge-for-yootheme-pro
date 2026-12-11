@@ -1,7 +1,7 @@
 {
     "name": "seo-bridge/seo-bridge-for-yootheme-pro",
     "description": "Development tooling for SEO Bridge for YOOtheme Pro (tests and static analysis). Not shipped in the plugin packages.",
-    "license": "GPL-2.0-or-later",
+    "license": "MIT",
     "type": "project",
     "require": {
         "php": ">=8.1"

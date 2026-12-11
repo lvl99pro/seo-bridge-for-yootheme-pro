@@ -1,10 +1,10 @@
 # SEO Bridge for YOOtheme Pro
 
-Open-source bridge (GPL-2.0-or-later) between YOOtheme Pro and the SEO plugin your site already
+Open-source bridge (MIT) between YOOtheme Pro and the SEO plugin your site already
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** 0.1.2 — packaged, not yet published. It has been tested on WordPress
+**Status:** 0.1.3 — packaged, not yet published. It has been tested on WordPress
 (Yoast, Rank Math, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
@@ -79,4 +79,8 @@ pre-commit install  # gitleaks, dependency age, PHPUnit and PHPStan before every
 
 ## License
 
-GPL-2.0-or-later (see [LICENSE](LICENSE)). Security reports: [SECURITY.md](SECURITY.md).
+MIT (see [LICENSE](LICENSE)). Security reports: [SECURITY.md](SECURITY.md).
+
+Exception: `dev/stubs/` declares YOOtheme Pro and Joomla API signatures for static analysis only.
+Those declarations follow their upstream licence (GPL-2.0-or-later), are never loaded at runtime
+and are not part of the plugin packages.
