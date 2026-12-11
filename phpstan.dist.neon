@@ -15,7 +15,9 @@ parameters:
     stubFiles:
         - dev/stubs/yootheme.php
         - dev/stubs/joomla.php
+        - dev/stubs/seo-plugins.php
     scanFiles:
         - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
         - dev/stubs/yootheme.php
         - dev/stubs/joomla.php
+        - dev/stubs/seo-plugins.php

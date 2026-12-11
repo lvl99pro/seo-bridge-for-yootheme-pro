@@ -15,7 +15,9 @@ namespace SeoBridge\Core\Schema;
  *   reference to it follow;
  * - with no primary image, an ImageObject node is created and linked from the page and from
  *   Article-like nodes without an image;
- * - `thumbnailUrl` strings that pointed at the old image are updated.
+ * - `thumbnailUrl` strings that pointed at the old image are updated;
+ * - inline ImageObjects (`image` of the page and of Article-like nodes, AIOSEO's shape) that showed
+ *   the page's old image get the new one in place; an image of their own stays.
  *
  * Array keys are preserved (Rank Math keys its entities by name); a created node is appended.
  */
@@ -38,6 +40,19 @@ final class PrimaryImage
             return $graph;
         }
 
+        $oldUrls = self::pageImageUrls($graph, $pageKey);
+
+        return self::updateInline(self::applyPrimary($graph, $pageKey, $url, $meta), $oldUrls, $url, $meta);
+    }
+
+    /**
+     * @param array<mixed>                   $graph
+     * @param array{width: int, height: int} $meta
+     *
+     * @return array<mixed>
+     */
+    private static function applyPrimary(array $graph, int|string $pageKey, string $url, array $meta): array
+    {
         /** @var array<mixed> $page */
         $page = $graph[$pageKey];
         $ref = $page['primaryImageOfPage'] ?? null;
@@ -72,6 +87,62 @@ final class PrimaryImage
         $graph[] = ['@type' => 'ImageObject', '@id' => $newId] + self::withImage([], $url, $meta);
 
         return self::linkArticles($graph, $newId);
+    }
+
+    /**
+     * URLs the page showed as its image before the rewrite: its inline `image`, and its primary
+     * image (inline or referenced).
+     *
+     * @param array<mixed> $graph
+     *
+     * @return list<string>
+     */
+    private static function pageImageUrls(array $graph, int|string $pageKey): array
+    {
+        $page = is_array($graph[$pageKey]) ? $graph[$pageKey] : [];
+        $urls = [];
+
+        foreach (['image', 'primaryImageOfPage'] as $prop) {
+            $value = $page[$prop] ?? null;
+
+            if (is_array($value) && is_string($value['url'] ?? null)) {
+                $urls[] = $value['url'];
+            } elseif (is_array($value) && is_string($value['@id'] ?? null)) {
+                $key = self::findById($graph, $value['@id']);
+                $node = $key === null ? null : $graph[$key];
+
+                if (is_array($node) && is_string($node['url'] ?? null)) {
+                    $urls[] = $node['url'];
+                }
+            }
+        }
+
+        return array_values(array_unique($urls));
+    }
+
+    /**
+     * @param array<mixed>                   $graph
+     * @param list<string>                   $oldUrls
+     * @param array{width: int, height: int} $meta
+     *
+     * @return array<mixed>
+     */
+    private static function updateInline(array $graph, array $oldUrls, string $url, array $meta): array
+    {
+        foreach ($graph as $key => $node) {
+            if (!is_array($node) || !self::isA($node, [...self::PAGE_TYPES, ...self::ARTICLE_TYPES])) {
+                continue;
+            }
+
+            $image = $node['image'] ?? null;
+
+            if (is_array($image) && in_array($image['url'] ?? null, $oldUrls, true)) {
+                $node['image'] = self::withImage($image, $url, $meta);
+                $graph[$key] = $node;
+            }
+        }
+
+        return $graph;
     }
 
     /**

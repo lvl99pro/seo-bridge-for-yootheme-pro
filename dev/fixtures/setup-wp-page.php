@@ -4,7 +4,15 @@
 // its own: the bridge image must be added, not swapped. Run with `wp eval-file`; idempotent.
 
 $slug = 'seo-bridge-page';
-$image = get_posts(['post_type' => 'attachment', 'post_mime_type' => 'image', 'numberposts' => 1, 'exclude' => [526]]);
+// Pinned by file name: other sessions upload images to the shared library, so "the first other
+// image" changes under the matrix (it expects test-image-5.jpg).
+$pinned = get_posts(['post_type' => 'attachment', 'post_mime_type' => 'image', 'numberposts' => 1,
+    'meta_query' => [['key' => '_wp_attached_file', 'value' => '/test-image-5.jpg', 'compare' => 'LIKE']]]);
+$image = $pinned;
+if ($image === []) {
+    fwrite(STDERR, "test-image-5.jpg not in the media library\n");
+    exit(1);
+}
 $imagePath = ltrim((string) wp_make_link_relative(wp_get_attachment_url($image[0]->ID)), '/');
 
 $src = fn(array $props) => ['query' => ['name' => 'pages.singlePage'], 'props' => $props];

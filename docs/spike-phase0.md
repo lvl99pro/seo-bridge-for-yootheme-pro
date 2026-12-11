@@ -1178,3 +1178,46 @@ WP matrix 36/36, Joomla matrix pass, clean install `overall_rc=0`, PHPUnit 148/1
 Patch release for step 14. The zips now carry the release commit's time, so their sums are only
 known after that commit: they are recorded in the annotated tag `v0.1.2`, and `bin/build.sh` on a
 checkout of the tag reproduces them.
+
+## Phase 4, step 1 — AIOSEO and SEOPress adapters (2026-12-11)
+
+**Hosts:** All in One SEO 5.0.6.2 and SEOPress 10.4, free versions from wordpress.org (both older
+than 7 days), installed inactive in the sandbox; the matrix activates one SEO plugin at a time.
+
+**Bug found first (0.1.x):** neither was detected, so the bridge ran its "no SEO plugin" mode next
+to them. Negative control (matrix before the adapters): AIOSEO 21 failures — duplicate
+description/og:title/og:description, builder title lost, two BreadcrumbLists, typed nodes not
+linked to the page, "no structured data" switch ignored.
+
+**Integration points** (read from each plugin's code; summary):
+
+| | AIOSEO | SEOPress |
+|---|---|---|
+| Title | `aioseo_title` (final string; the post's own title swapped, template kept) | `seopress_titles_template_replace_array` (`%%post_title%%`/`%%title%%` positions) |
+| Description | `aioseo_description` (also og/twitter) | `seopress_titles_desc` (og/twitter derive) |
+| Image | `aioseo_facebook_tags` / `aioseo_twitter_tags` | `seopress_social_og_thumb` / `…twitter_card_thumb` (HTML block) |
+| Set by hand | table `aioseo_posts` via `aioseo()->meta->metaData->getMetaData()` | `_seopress_*` post meta |
+| JSON-LD | one graph, `aioseo_schema_output`; `aioseo_schema_disable` | no page graph: bridge's own block; schema blocks emptied for the switch |
+
+**Gotchas:**
+
+- AIOSEO replaces smart tags (`#tag`) in every JSON-LD string after the filter, then unescapes
+  `&#35;`: our typed nodes are escaped with its convention first.
+- AIOSEO's page image is inline (`WebPage.image`, `#mainImage`, referenced by
+  `primaryImageOfPage`); `PrimaryImage` now updates inline page/post images that showed the old
+  page image (unit test), and `check_schema.py` resolves nested `@id`s.
+- AIOSEO: one description filter serves meta, og and twitter; with any description set by hand,
+  the bridge leaves all three alone (conservative).
+- With SEOPress active, `wp plugin list` prints nothing (exit 0): the matrix reads plugin state
+  with `--skip-plugins`.
+- Shared sandbox: other sessions switch plugins and upload images during runs. `use_host` retries
+  once (it caught two real conflicts); the static-image fixtures are pinned to
+  `test-image-5.jpg` (a White Label test image had become "the first other image").
+
+**Evidence:** WP matrix 58/58 (Rank Math, Yoast, AIOSEO, SEOPress, standalone: head, bridge
+image, page layout, set-by-hand wins, typed nodes, breadcrumbs, no-schema switch); Joomla matrix
+pass; clean install `overall_rc=0`; PHPUnit 149/149; PHPStan max 0; no PHP warnings from the plugin.
+
+**Not covered:** AIOSEO Pro and SEOPress PRO (paid: PRO schemas, breadcrumbs, Local SEO); SEOPress
+graph mode (10.4 option); the "other SEO plugin" guard was not run live (The SEO Framework etc.
+not installed); Rich Results Test on the AIOSEO graph.
