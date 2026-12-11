@@ -1287,3 +1287,16 @@ No duplicated head tag: the guard works. Gap: on the post, TSF nests its own `Br
 breadcrumb lists (with Yoast / Rank Math / AIOSEO the theme's steps aside). Not an error for Google,
 but it breaks the "one BreadcrumbList" rule; closing it needs a TSF adapter (read its graph, like
 `HostSchema::record`).
+
+## Phase 4, step 5 — Merchant listing with a public image (2026-12-11)
+
+The only critical Rich Results error left (Yoast and AIOSEO runs) was the Product image on
+`localhost`. To prove that, a copy of `test-image-5.jpg` alone was served by a local
+`python -m http.server` (127.0.0.1) behind a temporary Cloudflare quick tunnel; the post's JSON-LD
+(Yoast graph, bridge 0.2.1) was pasted in code mode with only the Product `image` switched to the
+tunnel URL. Sandbox not exposed; tunnel and server stopped right after.
+
+Result: **8 valid items**, Merchant listings **valid** (non-critical: optional `description`,
+`hasMerchantReturnPolicy`, `shippingDetails`), plus Product snippets, Articles, Breadcrumbs,
+Events, Local businesses, Organization, Videos. On a public site the bridge's merchant listing is
+eligible as is.
