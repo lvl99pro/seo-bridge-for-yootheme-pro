@@ -4,7 +4,7 @@
     <author>Lucas C.S.</author>
     <authorEmail>lucascs@protonmail.com</authorEmail>
     <authorUrl>https://github.com/lucascouts</authorUrl>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <license>MIT</license>
     <description>PLG_SYSTEM_SEOBRIDGE_XML_DESCRIPTION</description>
     <scriptfile>script.php</scriptfile>
