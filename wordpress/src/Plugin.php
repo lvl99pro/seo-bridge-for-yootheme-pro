@@ -13,6 +13,7 @@ use SeoBridge\Core\Schema\TypedNodes;
 use SeoBridge\Core\ThemeVersion;
 use SeoBridge\WordPress\Hosts\Aioseo;
 use SeoBridge\WordPress\Hosts\SeoPress;
+use SeoBridge\WordPress\Hosts\Tsf;
 use Throwable;
 use WP_Post;
 use WP_Term;
@@ -66,8 +67,7 @@ final class Plugin
             add_filter('wpseo_schema_graph', $record, PHP_INT_MAX);
             add_filter('rank_math/json_ld', $record, 999);
             add_filter('aioseo_schema_output', $record, PHP_INT_MAX);
-            // The SEO Framework has no adapter (its head keeps its own values), but its graph still
-            // decides whether the theme's breadcrumb schema steps aside.
+            // The SEO Framework nests its BreadcrumbList inside WebPage; record() reads nested nodes.
             add_filter('the_seo_framework_schema_graph_data', $record, PHP_INT_MAX);
         }, 20);
     }
@@ -104,6 +104,7 @@ final class Plugin
                 'rankmath' => self::feedRankMath($data),
                 'aioseo' => Aioseo::feed($data),
                 'seopress' => SeoPress::feed($data),
+                'tsf' => Tsf::feed($data),
                 // An SEO plugin without an adapter prints its own head: printing ours too would
                 // duplicate every tag. The page keeps that plugin's values.
                 'other' => self::debug('host_unsupported', ['host' => 'other']),
@@ -157,6 +158,7 @@ final class Plugin
             defined('RANK_MATH_VERSION') => 'rankmath',
             Aioseo::active() => 'aioseo',
             SeoPress::active() => 'seopress',
+            Tsf::active() => 'tsf',
             defined('THE_SEO_FRAMEWORK_VERSION'), defined('SLIM_SEO_VER'), defined('SMARTCRAWL_VERSION'), defined('SQ_VERSION') => 'other',
             default => 'standalone',
         };
@@ -177,6 +179,7 @@ final class Plugin
             // After Rank Math's own entities (10, 99) and the image rewrite (120); before the recorder.
             'rankmath' => add_filter('rank_math/json_ld', $merge, 130),
             'aioseo' => Aioseo::addTypedNodes($nodes),
+            'tsf' => Tsf::addTypedNodes($nodes),
             // No page graph to join (SEOPress free, unsupported plugins): the bridge's own block.
             default => add_action('wp_head', static function () use ($nodes): void {
                 $json = json_encode(
@@ -559,6 +562,7 @@ final class Plugin
             'rankmath' => add_filter('rank_math/json_ld', static fn() => [], PHP_INT_MAX),
             'aioseo' => Aioseo::removeSchema(),
             'seopress' => SeoPress::removeSchema(),
+            'tsf' => Tsf::removeSchema(),
             default => null,
         };
     }

@@ -9,10 +9,10 @@ as title, description and social image. It does **not** replace your SEO plugin.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
 
-Other SEO plugins (The SEO Framework, Slim SEO, SmartCrawl, Squirrly) are detected and left alone:
-the bridge then prints no head tags of its own, so nothing is duplicated; the Schema element still
-outputs its structured data. With The SEO Framework, the theme's breadcrumb schema also steps aside
-when its graph already has a BreadcrumbList.
+The SEO Framework 5.0+ is fed the same way (not released yet, see [CHANGELOG.md](CHANGELOG.md)).
+Other SEO plugins (Slim SEO, SmartCrawl, Squirrly) are detected and left alone: the bridge then
+prints no head tags of its own, so nothing is duplicated; the Schema element still outputs its
+structured data.
 
 ## Install
 
@@ -61,7 +61,7 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 |---|---|
 | `core/` | CMS-agnostic PHP: page data, JSON-LD graph rules (also meant for the static exporter) |
 | `yootheme/` | YOOtheme module: the invisible "SEO" and "Schema" builder elements |
-| `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, AIOSEO, SEOPress, standalone) |
+| `wordpress/` | WordPress plugin adapter (Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework, standalone) |
 | `joomla/plg_system_seobridge/` | Joomla system plugin adapter (standalone head + core schema.org graph) |
 | `bin/build.sh` | assembles the plugins and the reproducible release zips + `SHA256SUMS` into `dist/` |
 | `bin/check_head.py` | end-to-end head assertions against a running site |

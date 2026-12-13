@@ -101,7 +101,7 @@ final class Admin
             if ($usage['fields'] !== [] || $usage['schema_types'] !== []) {
                 echo '<p>' . esc_html(self::precedence($host)) . '</p>';
             }
-        } elseif (in_array($host, ['yoast', 'rankmath', 'aioseo', 'seopress'], true)) {
+        } elseif (in_array($host, ['yoast', 'rankmath', 'aioseo', 'seopress', 'tsf'], true)) {
             /* translators: %s: SEO plugin name */
             echo '<p>' . esc_html(sprintf(__('%s uses its own values.', 'seo-bridge-for-yootheme-pro'), self::hostName($host))) . '</p>';
         }
@@ -270,7 +270,7 @@ final class Admin
     {
         return match ($host) {
             /* translators: %s: SEO plugin name */
-            'yoast', 'rankmath', 'aioseo', 'seopress' => sprintf(__('%s renders the head. A value you set for a single post in %s (SEO title, meta description, social image) takes priority; the SEO element fills in everything left empty.', 'seo-bridge-for-yootheme-pro'), self::hostName($host), self::hostName($host)),
+            'yoast', 'rankmath', 'aioseo', 'seopress', 'tsf' => sprintf(__('%s renders the head. A value you set for a single post in %s (SEO title, meta description, social image) takes priority; the SEO element fills in everything left empty.', 'seo-bridge-for-yootheme-pro'), self::hostName($host), self::hostName($host)),
             'other' => __('The active SEO plugin is not supported yet: it keeps its own values. Schema elements still add their structured data.', 'seo-bridge-for-yootheme-pro'),
             default => __('No SEO plugin is active: SEO Bridge prints the description and social tags itself and replaces the post title in the page title.', 'seo-bridge-for-yootheme-pro'),
         };
@@ -278,7 +278,7 @@ final class Admin
 
     private static function hostName(string $host): string
     {
-        return ['yoast' => 'Yoast SEO', 'rankmath' => 'Rank Math', 'aioseo' => 'All in One SEO', 'seopress' => 'SEOPress'][$host] ?? $host;
+        return ['yoast' => 'Yoast SEO', 'rankmath' => 'Rank Math', 'aioseo' => 'All in One SEO', 'seopress' => 'SEOPress', 'tsf' => 'The SEO Framework'][$host] ?? $host;
     }
 
     /** A template type ("single-post", "taxonomy-category", "error-404") in the site's own words. */

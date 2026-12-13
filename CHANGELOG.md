@@ -6,13 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- WordPress: **The SEO Framework** (5.0+) adapter. The SEO element feeds its title (posts; TSF keeps
+  its separator and site name), meta and social descriptions and social image through TSF's public
+  filters for generated values, so whatever was typed in TSF (post, term, home page) still wins and
+  the bridge only outranks TSF's automatic excerpt and featured image. Schema elements join TSF's
+  graph, linked to its WebPage node; "no structured data" removes TSF's JSON-LD. The admin help
+  page and post box name TSF.
+
 ### Fixed
 
 - The SEO Framework: the theme's breadcrumb schema (RDFa from the Breadcrumbs element, JSON-LD
   from the site breadcrumbs) now steps aside when The SEO Framework describes the breadcrumbs, so
   the page carries one BreadcrumbList instead of two. The SEO Framework nests it inside its WebPage
-  node, which the host-graph check now reads. Head values stay The SEO Framework's own: there is
-  still no adapter feeding it.
+  node, which the host-graph check now reads.
 
 ## [0.3.0] — 2026-12-13
 
