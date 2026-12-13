@@ -30,6 +30,20 @@ final class ThemeSchemaTest extends TestCase
         self::assertFalse(HostSchema::has('Article'));
     }
 
+    public function testBreadcrumbNestedInWebPageCounts(): void
+    {
+        // The SEO Framework's shape: the BreadcrumbList lives inside WebPage, not in the graph.
+        HostSchema::record([
+            ['@type' => 'WebSite', '@id' => 'https://example.test/#/schema/WebSite'],
+            ['@type' => 'WebPage', 'breadcrumb' => ['@type' => 'BreadcrumbList', 'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home'],
+            ]]],
+        ]);
+
+        self::assertTrue(HostSchema::has('BreadcrumbList'));
+        self::assertTrue(ThemeSchema::suppressBreadcrumbs());
+    }
+
     public function testBreadcrumbsAreKeptWhenNobodyElseDescribesThem(): void
     {
         HostSchema::record([['@type' => 'WebPage']]);

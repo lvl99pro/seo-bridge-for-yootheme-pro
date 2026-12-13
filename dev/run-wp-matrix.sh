@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# WordPress host matrix for SEO Bridge: Rank Math, Yoast, AIOSEO, SEOPress and no SEO plugin,
-# against the page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, the four SEO
+# WordPress host matrix for SEO Bridge: Rank Math, Yoast, AIOSEO, SEOPress and no SEO plugin
+# (plus a breadcrumb-only leg on The SEO Framework),
+# against the page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, the five SEO
 # plugins installed.
 #
 # For each host it proves, on post 540 (template "seobridge1"):
@@ -62,7 +63,7 @@ schema() {
 	"$root/bin/check_schema.py" "$@" || rc=1
 }
 
-seo_plugins=(wordpress-seo seo-by-rank-math all-in-one-seo-pack wp-seopress)
+seo_plugins=(wordpress-seo seo-by-rank-math all-in-one-seo-pack wp-seopress autodescription)
 
 use_host() {
 	local want=""
@@ -71,6 +72,7 @@ use_host() {
 	rankmath) want=seo-by-rank-math ;;
 	aioseo) want=all-in-one-seo-pack ;;
 	seopress) want=wp-seopress ;;
+	tsf) want=autodescription ;;
 	esac
 	[[ -z "$want" ]] || want="$want "
 
@@ -80,7 +82,7 @@ use_host() {
 	for attempt in 1 2; do
 		wp plugin deactivate "${seo_plugins[@]}" >/dev/null
 		[[ -z "$want" ]] || wp plugin activate "${want% }" >/dev/null
-		active="$(wp plugin list --status=active --field=name --skip-plugins --skip-themes | grep -E '^(wordpress-seo|seo-by-rank-math|all-in-one-seo-pack|wp-seopress)$' | tr '\n' ' ' || true)"
+		active="$(wp plugin list --status=active --field=name --skip-plugins --skip-themes | grep -E '^(wordpress-seo|seo-by-rank-math|all-in-one-seo-pack|wp-seopress|autodescription)$' | tr '\n' ' ' || true)"
 		[[ "$active" == "$want" ]] && break
 		echo "event=seo_bridge.matrix_retry host=$1 attempt=$attempt active_seo_plugins='$active'" >&2
 	done
@@ -138,7 +140,7 @@ restore() {
 	wp eval-file /fx/rankmath-local.php off >/dev/null || true
 	wp eval-file /fx/setup-wp.php >/dev/null || true
 	clear_explicit || true
-	wp plugin deactivate seo-by-rank-math all-in-one-seo-pack wp-seopress >/dev/null || true
+	wp plugin deactivate seo-by-rank-math all-in-one-seo-pack wp-seopress autodescription >/dev/null || true
 	wp plugin activate wordpress-seo >/dev/null || true
 }
 trap restore EXIT
@@ -190,6 +192,13 @@ for host in rankmath yoast aioseo seopress standalone; do
 	check "$host-no-schema" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
 	"$root/bin/check_schema.py" "$host-no-schema-json-ld" "$url" absent || rc=1
 done
+
+# The SEO Framework: no adapter (its head keeps its own values), but it nests its BreadcrumbList
+# inside WebPage, and the theme's breadcrumb schema must still step aside for it.
+use_host tsf
+wp eval-file /fx/setup-wp.php >/dev/null
+breadcrumbs tsf-breadcrumbs-element "$url"
+breadcrumbs tsf-breadcrumbs-theme "$plain_url"
 
 echo "event=seo_bridge.matrix overall_rc=$rc"
 exit "$rc"
