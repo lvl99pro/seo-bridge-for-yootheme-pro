@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format follows
   applies to posts only (archive title templates use term variables).
 - Text with invalid UTF-8 no longer loses the whole value (the bad bytes become "?").
 - SEOPress: the bridge title is escaped like SEOPress's own values before it reaches `<title>`.
+- Schema element: no more empty tabs. YOOtheme draws every tab whatever the type, so *Hours*,
+  *Location* and *Offer* sat empty for the types that do not use them. The fields now live in two
+  tabs, *Content* and *Details*, both filled for every type; field names and stored values are
+  unchanged.
 
 ### Security
 

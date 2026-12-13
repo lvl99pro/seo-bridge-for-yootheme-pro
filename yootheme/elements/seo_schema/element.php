@@ -182,21 +182,22 @@ return [
         'default' => [
             'type' => 'tabs',
             'fields' => [
+                // Two tabs whatever the type: YOOtheme 5.0.x always draws every tab (no condition
+                // on a whole tab), so a type-specific tab would sit empty for the other types.
                 ['title' => 'Content', 'fields' => [
                     'schema_type',
                     'event_name', 'event_start', 'event_end', 'event_description', 'event_image', 'event_status', 'event_attendance',
                     'product_name', 'product_description', 'product_image', 'product_brand', 'product_sku', 'product_gtin',
                     'business_type', 'business_name', 'business_description', 'business_image', 'business_url', 'business_telephone', 'business_price_range',
-                    'video_name', 'video_description', 'video_url', 'video_thumbnail', 'video_upload_date', 'video_duration', 'video_expires',
+                    'video_name', 'video_description', 'video_url', 'video_thumbnail',
                 ]],
-                ['title' => 'Location', 'fields' => [
+                ['title' => 'Details', 'fields' => [
                     'event_location_name', 'event_street', 'event_locality', 'event_postal_code', 'event_region', 'event_country', 'event_online_url',
-                    'business_street', 'business_locality', 'business_postal_code', 'business_region', 'business_country', 'business_latitude', 'business_longitude',
-                ]],
-                ['title' => 'Hours', 'fields' => ['business_hours', 'business_menu', 'business_cuisine']],
-                ['title' => 'Offer', 'fields' => [
                     'event_offer_url', 'event_offer_price', 'event_offer_currency', 'event_offer_availability', 'event_offer_valid_from', 'event_organizer', 'event_performer',
                     'product_offer_price', 'product_offer_currency', 'product_offer_availability', 'product_offer_condition', 'product_offer_valid_until', 'product_offer_url',
+                    'business_street', 'business_locality', 'business_postal_code', 'business_region', 'business_country', 'business_latitude', 'business_longitude',
+                    'business_hours', 'business_menu', 'business_cuisine',
+                    'video_upload_date', 'video_duration', 'video_expires',
                 ]],
                 '${builder.advanced}',
             ],
