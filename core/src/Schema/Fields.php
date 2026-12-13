@@ -15,7 +15,7 @@ use Throwable;
 final class Fields
 {
     /** Google's availability values; short names map to https://schema.org/… URLs. */
-    private const DATE = '/^(\d{4})-(\d{2})-(\d{2})(?:[ T]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/';
+    private const DATE = '/^(\d{4})-(\d{2})-(\d{2})(?:[ T]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?)(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/';
 
     private const AVAILABILITY = [
         'in_stock' => 'InStock',
@@ -28,8 +28,8 @@ final class Fields
     ];
 
     /**
-     * The whole value must be a real date: YYYY-MM-DD, optionally a time (HH:MM[:SS]) and an
-     * offset. Impossible dates (2026-02-31) and relative text ("2026-12-11 +1 week") are rejected
+     * The whole value must be a real date: YYYY-MM-DD, optionally a time (HH:MM[:SS[.fraction]])
+     * and an offset. Impossible dates (2026-02-31) and relative text ("2026-12-11 +1 week") are rejected
      * instead of being rolled over by PHP.
      */
     public static function date(mixed $value, DateTimeZone $timezone): ?DateTimeImmutable
@@ -41,7 +41,12 @@ final class Fields
         }
 
         try {
-            return new DateTimeImmutable($value, $timezone);
+            $date = new DateTimeImmutable($value, $timezone);
+
+            // UTC ("Z") is what YOOtheme's calendar field stores after converting from the site's
+            // zone: show it back in that zone, so a date-only output (priceValidUntil) is the day
+            // the user picked. Any other explicit offset is kept (an event in another country).
+            return ($m[5] ?? '') === 'Z' ? $date->setTimezone($timezone) : $date;
         } catch (Throwable) {
             return null;
         }
