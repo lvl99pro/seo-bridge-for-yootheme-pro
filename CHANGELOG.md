@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] — 2026-12-13
+
+Upgrading keeps every element and its stored values (field names are unchanged). Sites on PHP
+8.1 or 8.2 must move to PHP 8.3 first: WordPress refuses to activate the update and the Joomla
+installer stops with a message, so nothing breaks half-way.
 
 ### Added
 
@@ -18,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **PHP 8.3 or newer is required** (was 8.1): PHP 8.1 is end-of-life and 8.2 ends on
+  2026-12-31. Declared in the WordPress header, the Joomla install script and `composer.json`.
 - **Author:** Lucas C.S. (https://github.com/lucascouts) in the WordPress plugin header and the
   Joomla manifest, which showed no author before.
 - **Dev stubs wording and licence label:** `dev/stubs/` (PHPStan only, never shipped) is now
