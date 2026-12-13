@@ -57,6 +57,13 @@ def fetch(url: str) -> str:
         return response.read().decode("utf-8", "replace")
 
 
+def as_list(value: object) -> list:
+    """A schema.org value that may be one item or a list (The SEO Framework unwraps single-item lists)."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
 def nodes_of(html: str) -> list[dict]:
     found: list[dict] = []
     for block in BLOCK.findall(html):
@@ -121,7 +128,7 @@ def event_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]
                 failures.append("event_address=missing")
         elif not str(loc.get("url", "")).startswith(("http://", "https://")):
             failures.append(f"event_online_url={loc.get('url')!r}")
-    for image in event.get("image", []):
+    for image in as_list(event.get("image")):
         if not str(image).startswith(("http://", "https://")):
             failures.append(f"event_image={image!r}")
     if pages and (event.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
@@ -146,7 +153,7 @@ def product_failures(nodes: list[dict], pages: list[dict], name: str) -> list[st
         failures.append(f"product_price={offer.get('price')!r}")
     if not re.match(r"^[A-Z]{3}$", str(offer.get("priceCurrency", ""))):
         failures.append(f"product_currency={offer.get('priceCurrency')!r}")
-    for value in [*product.get("image", []), offer.get("url", "")]:
+    for value in [*as_list(product.get("image")), offer.get("url", "")]:
         if not str(value).startswith(("http://", "https://")):
             failures.append(f"product_url={value!r}")
     if pages and (product.get("mainEntityOfPage") or {}).get("@id") != pages[0].get(
@@ -203,7 +210,7 @@ def video_failures(nodes: list[dict], pages: list[dict], name: str) -> list[str]
     if len(videos) != 1 or videos[0].get("name") != name:
         return [f"videos={[v.get('name') for v in videos]!r} expected={name!r}"]
     video, failures = videos[0], []
-    thumbs = video.get("thumbnailUrl") or []
+    thumbs = as_list(video.get("thumbnailUrl"))
     if not thumbs or not all(
         str(t).startswith(("http://", "https://")) for t in thumbs
     ):

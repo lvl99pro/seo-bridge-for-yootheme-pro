@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# WordPress host matrix for SEO Bridge: Rank Math, Yoast, AIOSEO, SEOPress and no SEO plugin
-# (plus a breadcrumb-only leg on The SEO Framework),
-# against the page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, the five SEO
+# WordPress host matrix for SEO Bridge: Rank Math, Yoast, AIOSEO, SEOPress, The SEO Framework and no
+# SEO plugin, against the page-builder sandbox. Needs: dist/ built (bin/build.sh) and deployed, the five SEO
 # plugins installed.
 #
 # For each host it proves, on post 540 (template "seobridge1"):
@@ -58,8 +57,9 @@ check() {
 
 # JSON-LD check, only where an SEO plugin prints a graph. Args: <label> <url> <page-img> <article-img>
 schema() {
-	# No page graph to check: no SEO plugin, or SEOPress free (no WebPage/Article nodes).
-	[[ "$host" == standalone || "$host" == seopress ]] && return 0
+	# No page image to check: no SEO plugin, SEOPress free (no WebPage/Article nodes), The SEO
+	# Framework (its WebPage node carries no image, no Article node).
+	[[ "$host" == standalone || "$host" == seopress || "$host" == tsf ]] && return 0
 	"$root/bin/check_schema.py" "$@" || rc=1
 }
 
@@ -116,6 +116,12 @@ set_explicit() {
 		wp post meta update 540 _seopress_social_fb_img "http://localhost:8080/wp-content/uploads/2026/12/$featured"
 		wp post meta update 540 _seopress_social_fb_img_attachment_id 526
 		;;
+	tsf)
+		wp post meta update 540 _genesis_title "Custom title"
+		wp post meta update 540 _genesis_description "Description written by hand."
+		wp post meta update 540 _social_image_url "http://localhost:8080/wp-content/uploads/2026/12/$featured"
+		wp post meta update 540 _social_image_id 526
+		;;
 	esac >/dev/null
 }
 
@@ -125,7 +131,8 @@ clear_explicit() {
 	wp eval 'foreach (["rank_math_title", "rank_math_description", "rank_math_facebook_image_id",
 		"rank_math_facebook_image", "_yoast_wpseo_title", "_yoast_wpseo_metadesc",
 		"_yoast_wpseo_opengraph-image-id", "_yoast_wpseo_opengraph-image", "_seopress_titles_title",
-		"_seopress_titles_desc", "_seopress_social_fb_img", "_seopress_social_fb_img_attachment_id"] as $key) {
+		"_seopress_titles_desc", "_seopress_social_fb_img", "_seopress_social_fb_img_attachment_id",
+		"_genesis_title", "_genesis_description", "_social_image_url", "_social_image_id"] as $key) {
 		delete_post_meta(540, $key);
 	}' >/dev/null
 	wp eval-file /fx/aioseo-explicit.php off >/dev/null
@@ -150,7 +157,7 @@ breadcrumbs() {
 	"$root/bin/check_schema.py" "$1" "$2" - - 1 || rc=1
 }
 
-for host in rankmath yoast aioseo seopress standalone; do
+for host in rankmath yoast aioseo seopress tsf standalone; do
 	use_host "$host"
 	title="$title_yoast"
 	[[ "$host" == standalone ]] && title="$title_core"
@@ -192,13 +199,6 @@ for host in rankmath yoast aioseo seopress standalone; do
 	check "$host-no-schema" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
 	"$root/bin/check_schema.py" "$host-no-schema-json-ld" "$url" absent || rc=1
 done
-
-# The SEO Framework: no adapter (its head keeps its own values), but it nests its BreadcrumbList
-# inside WebPage, and the theme's breadcrumb schema must still step aside for it.
-use_host tsf
-wp eval-file /fx/setup-wp.php >/dev/null
-breadcrumbs tsf-breadcrumbs-element "$url"
-breadcrumbs tsf-breadcrumbs-theme "$plain_url"
 
 echo "event=seo_bridge.matrix overall_rc=$rc"
 exit "$rc"
