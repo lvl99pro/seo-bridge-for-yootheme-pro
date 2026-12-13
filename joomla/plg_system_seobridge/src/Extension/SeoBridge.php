@@ -130,7 +130,7 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         error_log(ThemeVersion::logLine($version));
-        $this->refused = is_string($version) && $version !== '' ? $version : '(unknown version)';
+        $this->refused = is_string($version) ? $version : '';
     }
 
     private function noticeRefused(): void
@@ -141,11 +141,16 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
             return;
         }
 
-        $app->enqueueMessage(htmlspecialchars(sprintf(
-            'SEO Bridge for YOOtheme Pro is inactive: YOOtheme Pro %1$s has a critical security vulnerability (CVE-2026-102785). Update YOOtheme Pro to %2$s or later.',
-            $this->refused,
+        // The plugin's own language folder (language/en-GB); loaded only when the notice is shown.
+        $this->loadLanguage();
+        $version = $this->refused !== '' ? $this->refused : Text::_('PLG_SYSTEM_SEOBRIDGE_UNKNOWN_VERSION');
+
+        // Messages are printed as HTML: the version comes from a file on disk, escape it anyway.
+        $app->enqueueMessage(Text::sprintf(
+            'PLG_SYSTEM_SEOBRIDGE_UNSUPPORTED_YOOTHEME',
+            htmlspecialchars($version, ENT_QUOTES, 'UTF-8'),
             ThemeVersion::MINIMUM,
-        ), ENT_QUOTES, 'UTF-8'), 'warning');
+        ), 'warning');
     }
 
     public function onBeforeCompileHead(): void
@@ -183,12 +188,14 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         $pageUrl = Uri::getInstance()->toString(['scheme', 'host', 'port', 'path', 'query']);
+        // Logs get the path only: a query string can carry tokens or personal data.
+        $logPath = Uri::getInstance()->getPath();
         $errors = [];
         $this->typed = TypedNodes::build(Collector::schema(), $pageUrl, $timezone, fn(string $path): string => $this->absoluteImage($path), $errors);
 
         // A Schema element that failed is skipped; someone must look at its values.
         foreach ($errors as $error) {
-            error_log('event=seo_bridge.schema_error level=ERROR url=' . $pageUrl . ' error=' . json_encode($error));
+            error_log('event=seo_bridge.schema_error level=ERROR path=' . $logPath . ' error=' . json_encode($error));
         }
 
         if ($this->typed === []) {
@@ -201,7 +208,7 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         );
 
         if ($json === false) {
-            error_log('event=seo_bridge.schema_error level=ERROR url=' . $pageUrl . ' error=' . json_encode(json_last_error_msg()));
+            error_log('event=seo_bridge.schema_error level=ERROR path=' . $logPath . ' error=' . json_encode(json_last_error_msg()));
         } else {
             $document->getWebAssetManager()->addInline('script', $json, ['name' => self::TYPED_ASSET], ['type' => 'application/ld+json']);
         }

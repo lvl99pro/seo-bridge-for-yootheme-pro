@@ -5,9 +5,10 @@ Third-party material
 --------------------
 
 dev/stubs/yootheme.php, dev/stubs/joomla.php
-API signatures of YOOtheme Pro and Joomla, declared for static analysis (PHPStan) only. They
-follow their upstream licence (GPL-2.0-or-later), are never loaded at runtime and are not part
-of the plugin packages.
+Hand-written PHPStan declarations of the YOOtheme Pro and Joomla symbols the plugins call (names
+and parameter lists only). They contain no YOOtheme Pro or Joomla code, are licensed under the
+MIT License like the rest of this repository, are never loaded at runtime and are not part of
+the plugin packages.
 
 The plugins call the public APIs and hooks of YOOtheme Pro, WordPress, Joomla and the supported
 SEO plugins (Yoast SEO, Rank Math, All in One SEO, SEOPress); none of their code is copied.

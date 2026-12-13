@@ -19,6 +19,8 @@ final class FieldsTest extends TestCase
         yield 'date only stays a date' => ['2026-12-11', '2026-12-11'];
         yield 'date and time' => ['2026-12-11 19:30', '2026-12-11T19:30:00-03:00'];
         yield 'ISO with offset kept' => ['2026-12-11T19:30:00+01:00', '2026-12-11T19:30:00+01:00'];
+        // YOOtheme's calendar field: UTC with milliseconds, shown back in the site's zone.
+        yield 'calendar field (UTC, milliseconds)' => ['2026-12-11T22:30:00.000Z', '2026-12-11T19:30:00-03:00'];
         yield 'impossible day' => ['2026-02-31', null];
         yield 'relative suffix' => ['2026-12-11 +1 week', null];
         yield 'free text suffix' => ['2026-12-11 next monday', null];

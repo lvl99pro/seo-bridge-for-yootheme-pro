@@ -1,9 +1,9 @@
 <?php
 
-// PHPStan stubs: only the Joomla symbols the SEO Bridge plugin class uses. Signatures follow
-// Joomla 5 (libraries/src, libraries/vendor/joomla). Never loaded at runtime.
-// Licence: these declarations follow Joomla's licence (GPL-2.0-or-later), not the project's MIT
-// licence; they are dev-only and not part of the plugin packages.
+// SPDX-License-Identifier: MIT
+// PHPStan stubs for the Joomla symbols the SEO Bridge plugin class calls.
+// Hand-written PHPStan declarations (names and parameter lists only); contains no Joomla code;
+// never loaded at runtime.
 
 namespace {
     /** Joomla's site root, defined by its entry points (includes/defines.php). */
@@ -38,7 +38,9 @@ namespace Joomla\Event {
 }
 
 namespace Joomla\CMS\WebAsset {
-    class WebAssetManager
+    interface WebAssetManagerInterface {}
+
+    class WebAssetManager implements WebAssetManagerInterface
     {
         /**
          * @param array<string, mixed> $options
@@ -50,7 +52,7 @@ namespace Joomla\CMS\WebAsset {
             return $this;
         }
 
-        public function disableAsset(string $type, string $name): self
+        public function disableAsset(string $type, string $name): WebAssetManagerInterface
         {
             return $this;
         }
@@ -119,6 +121,19 @@ namespace Joomla\CMS\Plugin {
 
     abstract class CMSPlugin
     {
+        /** @param array<string, mixed> $config */
+        public function __construct(array $config = []) {}
+
+        public function setDispatcher(DispatcherInterface $dispatcher): static
+        {
+            return $this;
+        }
+
+        public function loadLanguage(string $extension = '', string $basePath = ''): bool
+        {
+            return true;
+        }
+
         protected function getApplication(): ?CMSApplicationInterface
         {
             return null;
@@ -139,6 +154,11 @@ namespace Joomla\CMS\Language {
         {
             return $string;
         }
+
+        public static function _(string $string): string
+        {
+            return $string;
+        }
     }
 }
 
@@ -153,6 +173,11 @@ namespace Joomla\CMS\Uri {
         public static function getInstance(string $uri = 'SERVER'): self
         {
             return new self();
+        }
+
+        public function getPath(): string
+        {
+            return '';
         }
 
         /** @param list<string> $parts */
@@ -172,7 +197,7 @@ namespace Joomla\Registry {
             return [];
         }
 
-        public function set(string $path, mixed $value, ?string $separator = null): mixed
+        public function set(string $path, mixed $value): mixed
         {
             return $value;
         }

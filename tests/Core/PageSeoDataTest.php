@@ -42,6 +42,7 @@ final class PageSeoDataTest extends TestCase
         yield 'non-breaking spaces are collapsed' => ['one&nbsp;&nbsp;two&nbsp;', 'one two'];
         yield 'escaped markup does not come back as tags' => ['&lt;script&gt;alert(1)&lt;/script&gt;Hi', 'alert(1)Hi'];
         yield 'a lone less-than sign survives' => ['a &lt; b', 'a < b'];
+        yield 'invalid utf-8 keeps the rest of the text' => ["Caf\xE9 menu <b>today</b>", 'Caf? menu today'];
         yield 'integers become text' => [2026, '2026'];
         yield 'null is empty' => [null, ''];
         yield 'arrays are ignored, not "Array"' => [['nested' => 'value'], ''];

@@ -33,14 +33,14 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 
 ## Use
 
-1. In the YOOtheme builder, add the **SEO** element (group *System*) to a template or a page layout.
+1. In the YOOtheme builder, add the **SEO** element (group *Yoolab*, last in the element list) to a template or a page layout.
    It renders nothing on the page.
 2. Type values, or map them to content: first pick a source in **Advanced → Dynamic Content**
    (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
 3. Optional: tick **Structured data → Remove all structured data** to print no JSON-LD on that
    page (the SEO plugin's included).
 4. For an event, a product, a business or a video page, add the **Schema** element (group
-   *System*), pick the type (*Event*, *Product*, *Local business* or *Video*) and map its fields.
+   *Yoolab*), pick the type (*Event*, *Product*, *Local business* or *Video*) and map its fields.
    It joins the SEO plugin's JSON-LD graph; with a required field empty it outputs nothing (Event:
    name, start date, location; Product: name, price, currency; Local business: name, street or
    city; Video: name, upload date, thumbnail — taken from YouTube for YouTube links). Opening
@@ -49,6 +49,10 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
    trail stays. A value you wrote by hand on a post in that
    plugin always wins; otherwise the element's values replace the plugin's automatic ones.
+6. WordPress: **Tools → SEO Bridge** lists the templates and builder pages that hold the
+   elements, what each one sets and which value wins with your SEO plugin, with links into the
+   builder. The post editor shows a **SEO Bridge** box naming the template (matched the way the
+   theme matches it) or layout that feeds that post.
 
 ## Layout
 
@@ -92,6 +96,7 @@ pre-commit install  # gitleaks, dependency age, PHPUnit and PHPStan before every
 
 MIT (see [LICENSE](LICENSE)). Security reports: [SECURITY.md](SECURITY.md).
 
-Exception: `dev/stubs/` declares YOOtheme Pro and Joomla API signatures for static analysis only.
-Those declarations follow their upstream licence (GPL-2.0-or-later), are never loaded at runtime
-and are not part of the plugin packages.
+---
+
+Independent project, not affiliated with or endorsed by YOOtheme GmbH. YOOtheme and YOOtheme Pro
+are trademarks of YOOtheme GmbH.

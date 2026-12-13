@@ -16,10 +16,9 @@ return new class implements ServiceProviderInterface {
     public function register(Container $container): void
     {
         $container->set(PluginInterface::class, function (Container $container) {
-            $plugin = new SeoBridge(
-                $container->get(DispatcherInterface::class),
-                (array) PluginHelper::getPlugin('system', 'seobridge'),
-            );
+            // Config-only constructor (Joomla 5.3+); the dispatcher argument goes away in 7.0.
+            $plugin = new SeoBridge((array) PluginHelper::getPlugin('system', 'seobridge'));
+            $plugin->setDispatcher($container->get(DispatcherInterface::class));
             $plugin->setApplication(Factory::getApplication());
 
             return $plugin;

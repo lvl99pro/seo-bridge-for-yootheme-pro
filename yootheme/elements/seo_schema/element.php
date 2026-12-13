@@ -13,6 +13,10 @@ $text = static fn(string $label, string $description = '') => [
     'source' => true,
 ];
 
+// YOOtheme's calendar field (a browser date-time picker). It stores ISO 8601 in UTC, converted
+// from the site time zone; a dynamic date (custom field) can be mapped instead.
+$date = static fn(string $label, string $description = '') => ['type' => 'datetime'] + $text($label, $description);
+
 $availability = [
     'Not specified' => '',
     'In stock' => 'in_stock',
@@ -23,8 +27,8 @@ $availability = [
 
 $event = [
     'event_name' => $text('Name (required)'),
-    'event_start' => $text('Start date (required)', 'YYYY-MM-DD, optionally with time (YYYY-MM-DD HH:MM) and offset. Without an offset the site time zone applies.'),
-    'event_end' => $text('End date'),
+    'event_start' => $date('Start date (required)', 'Pick a date and time, or map a dynamic date (YYYY-MM-DD, optionally HH:MM). Times without an offset use the site time zone.'),
+    'event_end' => $date('End date'),
     'event_description' => ['label' => 'Description', 'type' => 'textarea', 'attrs' => ['rows' => 3], 'source' => true],
     'event_image' => ['label' => 'Image', 'type' => 'image', 'source' => true],
     'event_status' => [
@@ -55,7 +59,7 @@ $event = [
     'event_offer_price' => $text('Price'),
     'event_offer_currency' => $text('Currency', 'Three-letter code, e.g. BRL.'),
     'event_offer_availability' => ['label' => 'Availability', 'type' => 'select', 'options' => $availability],
-    'event_offer_valid_from' => $text('On sale from', 'YYYY-MM-DD, optionally with time, when tickets go on sale.'),
+    'event_offer_valid_from' => $date('On sale from', 'When tickets go on sale.'),
     'event_organizer' => $text('Organizer'),
     'event_performer' => $text('Performer'),
 ];
@@ -79,7 +83,7 @@ $product = [
         'type' => 'select',
         'options' => ['Not specified' => '', 'New' => 'new', 'Used' => 'used', 'Refurbished' => 'refurbished'],
     ],
-    'product_offer_valid_until' => $text('Price valid until', 'YYYY-MM-DD. A date in the past can hide the result.'),
+    'product_offer_valid_until' => $date('Price valid until', 'Only the date is used. A date in the past can hide the result.'),
     'product_offer_url' => $text('Buy URL', 'Defaults to this page.'),
 ];
 
@@ -121,9 +125,9 @@ $video = [
     'video_description' => ['label' => 'Description', 'type' => 'textarea', 'attrs' => ['rows' => 3], 'source' => true],
     'video_url' => $text('Video URL', 'The video file (.mp4, .webm, .m3u8…), or a YouTube or Vimeo link. Not the page the video is on.'),
     'video_thumbnail' => ['label' => 'Thumbnail', 'type' => 'image', 'source' => true, 'description' => 'Required, except for YouTube links (taken from YouTube).'],
-    'video_upload_date' => $text('Upload date (required)', 'YYYY-MM-DD, optionally with time. Without an offset the site time zone applies.'),
+    'video_upload_date' => $date('Upload date (required)'),
     'video_duration' => $text('Duration', 'e.g. 4:35 or 1:02:10.'),
-    'video_expires' => $text('Expires', 'Only for videos that stop being available.'),
+    'video_expires' => $date('Expires', 'Only for videos that stop being available.'),
 ];
 
 // Each type's fields show only while that type is selected.
@@ -146,7 +150,7 @@ foreach ($product as $key => $field) {
 return [
     'name' => 'seo_schema',
     'title' => 'Schema',
-    'group' => 'system',
+    'group' => 'yoolab',
     'icon' => '${url:images/icon.svg}',
     'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,
@@ -182,21 +186,22 @@ return [
         'default' => [
             'type' => 'tabs',
             'fields' => [
+                // Two tabs whatever the type: YOOtheme 5.0.x always draws every tab (no condition
+                // on a whole tab), so a type-specific tab would sit empty for the other types.
                 ['title' => 'Content', 'fields' => [
                     'schema_type',
                     'event_name', 'event_start', 'event_end', 'event_description', 'event_image', 'event_status', 'event_attendance',
                     'product_name', 'product_description', 'product_image', 'product_brand', 'product_sku', 'product_gtin',
                     'business_type', 'business_name', 'business_description', 'business_image', 'business_url', 'business_telephone', 'business_price_range',
-                    'video_name', 'video_description', 'video_url', 'video_thumbnail', 'video_upload_date', 'video_duration', 'video_expires',
+                    'video_name', 'video_description', 'video_url', 'video_thumbnail',
                 ]],
-                ['title' => 'Location', 'fields' => [
+                ['title' => 'Details', 'fields' => [
                     'event_location_name', 'event_street', 'event_locality', 'event_postal_code', 'event_region', 'event_country', 'event_online_url',
-                    'business_street', 'business_locality', 'business_postal_code', 'business_region', 'business_country', 'business_latitude', 'business_longitude',
-                ]],
-                ['title' => 'Hours', 'fields' => ['business_hours', 'business_menu', 'business_cuisine']],
-                ['title' => 'Offer', 'fields' => [
                     'event_offer_url', 'event_offer_price', 'event_offer_currency', 'event_offer_availability', 'event_offer_valid_from', 'event_organizer', 'event_performer',
                     'product_offer_price', 'product_offer_currency', 'product_offer_availability', 'product_offer_condition', 'product_offer_valid_until', 'product_offer_url',
+                    'business_street', 'business_locality', 'business_postal_code', 'business_region', 'business_country', 'business_latitude', 'business_longitude',
+                    'business_hours', 'business_menu', 'business_cuisine',
+                    'video_upload_date', 'video_duration', 'video_expires',
                 ]],
                 '${builder.advanced}',
             ],

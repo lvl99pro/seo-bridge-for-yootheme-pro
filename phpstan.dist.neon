@@ -1,6 +1,6 @@
 # Static analysis for SEO Bridge. Run: composer analyse
 # WordPress symbols come from php-stubs/wordpress-stubs; YOOtheme and Joomla have no stub
-# packages, so dev/stubs/ declares only what the bridge calls (signatures copied from the source).
+# packages, so dev/stubs/ declares only what the bridge calls (hand-written declarations).
 parameters:
     level: max
     phpVersion: 80100 # the plugins support PHP 8.1+

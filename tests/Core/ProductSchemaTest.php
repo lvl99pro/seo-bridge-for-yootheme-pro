@@ -86,6 +86,15 @@ final class ProductSchemaTest extends TestCase
         ], $node['offers'] ?? null);
     }
 
+    public function testCalendarDateKeepsTheDayPickedInTheSiteZone(): void
+    {
+        // Midnight 31 Dec in Tokyo, as YOOtheme's calendar field stores it: 15:00 UTC the day before.
+        $node = ProductSchema::fromProps(['product_offer_valid_until' => '2027-12-30T15:00:00.000Z'] + self::minimal(), self::PAGE, new DateTimeZone('Asia/Tokyo'));
+        $offers = is_array($node['offers'] ?? null) ? $node['offers'] : [];
+
+        self::assertSame('2027-12-31', $offers['priceValidUntil'] ?? null);
+    }
+
     public function testBadOptionalValuesAreDropped(): void
     {
         $node = self::node([

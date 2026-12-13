@@ -4,6 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- WordPress: **Tools → SEO Bridge** help page — how the elements work, which value wins with the
+  active SEO plugin, the templates and builder pages that hold an SEO or Schema element (what each
+  sets, static or dynamic) and links that open them in the YOOtheme customizer. Read-only: the
+  settings stay in the builder. "How it works" link on the Plugins screen.
+- WordPress: **SEO Bridge** box on the post edit screen naming the YOOtheme template (matched like
+  the theme does: type, terms, language) or the builder layout that feeds the post's SEO, and
+  whether the SEO plugin's per-post values take priority.
+
+### Changed
+
+- **Author:** Lucas C.S. (https://github.com/lucascouts) in the WordPress plugin header and the
+  Joomla manifest, which showed no author before.
+- **Dev stubs wording and licence label:** `dev/stubs/` (PHPStan only, never shipped) is now
+  described as hand-written declarations under the MIT licence, instead of signatures copied
+  from YOOtheme Pro under GPL-2.0-or-later; stub return types match the real APIs. The README
+  gains the non-affiliation notice, and `.gitattributes` keeps dev-only paths out of
+  `git archive` exports.
+- Both elements moved to the **Yoolab** group in the element picker, icons in #4f5bf0.
+- Joomla: install script refuses Joomla below 5.4 and PHP below 8.1; plugin name, description and
+  the YOOtheme version notice come from language files (en-GB); the plugin is built without the
+  dispatcher constructor argument, which Joomla 7 removes.
+- Schema element: date fields (event start/end, tickets on sale, price valid until, video upload
+  and expiry) use YOOtheme's calendar picker instead of free text, and still accept dynamic
+  dates. The calendar's value (UTC with milliseconds) is shown back in the site time zone, so a
+  date-only output keeps the day that was picked; any other explicit offset is kept.
+
+### Fixed
+
+- Archive templates (category, tag, author) on WordPress: the queried term or user ID was used as
+  a post ID, so a hand-set value on an unrelated post with the same number could block the bridge
+  description/image, and with AIOSEO the wrong text could be swapped in the title. Hand-set values
+  are now read from the term (Yoast taxonomy meta, Rank Math / SEOPress term meta); the bridge title
+  applies to posts only (archive title templates use term variables).
+- Text with invalid UTF-8 no longer loses the whole value (the bad bytes become "?").
+- SEOPress: the bridge title is escaped like SEOPress's own values before it reaches `<title>`.
+- Schema element: no more empty tabs. YOOtheme draws every tab whatever the type, so *Hours*,
+  *Location* and *Offer* sat empty for the types that do not use them. The fields now live in two
+  tabs, *Content* and *Details*, both filled for every type; field names and stored values are
+  unchanged.
+
+### Security
+
+- Error logs carry the request path only, never the query string (Joomla logged the full URL).
+
 ## [0.2.1] — 2026-12-11
 
 ### Security
