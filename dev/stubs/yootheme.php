@@ -64,6 +64,38 @@ namespace YOOtheme {
         {
             return $path;
         }
+
+        /** @param array<string, mixed> $parameters */
+        public static function route(string $pattern = '', array $parameters = [], ?bool $secure = null): string
+        {
+            return $pattern;
+        }
+    }
+
+    class Event
+    {
+        public static function emit(string $event, mixed ...$arguments): mixed
+        {
+            return null;
+        }
+    }
+}
+
+namespace YOOtheme\Builder\Templates {
+    class TemplateHelper
+    {
+        /** @var array<mixed> */
+        public $templates = [];
+
+        /**
+         * @param array<mixed> $view
+         *
+         * @return ?array<string, mixed>
+         */
+        public function match(array $view): ?array
+        {
+            return null;
+        }
     }
 }
 

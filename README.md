@@ -49,6 +49,10 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
    trail stays. A value you wrote by hand on a post in that
    plugin always wins; otherwise the element's values replace the plugin's automatic ones.
+6. WordPress: **Tools → SEO Bridge** lists the templates and builder pages that hold the
+   elements, what each one sets and which value wins with your SEO plugin, with links into the
+   builder. The post editor shows a **SEO Bridge** box naming the template (matched the way the
+   theme matches it) or layout that feeds that post.
 
 ## Layout
 

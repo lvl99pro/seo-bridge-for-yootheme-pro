@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SeoBridge\WordPress;
 
 use SeoBridge\Core\Collector;
+use SeoBridge\Core\LayoutUsage;
 use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\HostSchema;
 use SeoBridge\Core\Schema\PrimaryImage;
@@ -49,6 +50,10 @@ final class Plugin
             app()->load($dir . '/yootheme/bootstrap.php');
             add_filter('template_include', [self::class, 'resolve'], 999);
 
+            if (is_admin()) {
+                Admin::boot($dir . '/seo-bridge-for-yootheme-pro.php');
+            }
+
             // Record what the SEO plugin's final graph covers (printed in wp_head, before the
             // body renders the theme's breadcrumbs), so the theme's duplicates can step aside.
             $record = static function ($graph) {
@@ -68,7 +73,7 @@ final class Plugin
     {
         try {
             [$layout, $params] = self::currentLayout();
-            $nodes = $layout === null ? [] : self::findNodes($layout, ['seo_bridge', 'seo_schema']);
+            $nodes = $layout === null ? [] : LayoutUsage::findNodes($layout);
 
             foreach ($nodes as $node) {
                 // Rendering runs the prerender transforms, which resolve dynamic sources.
@@ -139,8 +144,10 @@ final class Plugin
 
     /**
      * The SEO plugin that renders the head. "other": a known SEO plugin without an adapter.
+     *
+     * @internal shared with the admin screens
      */
-    private static function host(): string
+    public static function host(): string
     {
         return match (true) {
             defined('WPSEO_VERSION') => 'yoast',
@@ -280,28 +287,6 @@ final class Plugin
         }
 
         return [null, []];
-    }
-
-    /**
-     * Every node of the given element types, depth-first in layout order.
-     *
-     * @param array<mixed> $node
-     * @param list<string> $types
-     *
-     * @return list<array<mixed>>
-     */
-    private static function findNodes(array $node, array $types): array
-    {
-        $found = in_array($node['type'] ?? null, $types, true) ? [$node] : [];
-        $children = $node['children'] ?? [];
-
-        foreach (is_array($children) ? $children : [] as $child) {
-            if (is_array($child)) {
-                array_push($found, ...self::findNodes($child, $types));
-            }
-        }
-
-        return $found;
     }
 
     /** @internal shared with the host adapters */

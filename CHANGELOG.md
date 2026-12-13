@@ -18,6 +18,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- WordPress: **Tools → SEO Bridge** help page — how the elements work, which value wins with the
+  active SEO plugin, the templates and builder pages that hold an SEO or Schema element (what each
+  sets, static or dynamic) and links that open them in the YOOtheme customizer. Read-only: the
+  settings stay in the builder. "How it works" link on the Plugins screen.
+- WordPress: **SEO Bridge** box on the post edit screen naming the YOOtheme template (matched like
+  the theme does: type, terms, language) or the builder layout that feeds the post's SEO, and
+  whether the SEO plugin's per-post values take priority.
+
 ### Fixed
 
 - Archive templates (category, tag, author) on WordPress: the queried term or user ID was used as
