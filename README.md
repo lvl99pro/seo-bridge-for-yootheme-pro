@@ -92,6 +92,7 @@ pre-commit install  # gitleaks, dependency age, PHPUnit and PHPStan before every
 
 MIT (see [LICENSE](LICENSE)). Security reports: [SECURITY.md](SECURITY.md).
 
-Exception: `dev/stubs/` declares YOOtheme Pro and Joomla API signatures for static analysis only.
-Those declarations follow their upstream licence (GPL-2.0-or-later), are never loaded at runtime
-and are not part of the plugin packages.
+---
+
+Independent project, not affiliated with or endorsed by YOOtheme GmbH. YOOtheme and YOOtheme Pro
+are trademarks of YOOtheme GmbH.

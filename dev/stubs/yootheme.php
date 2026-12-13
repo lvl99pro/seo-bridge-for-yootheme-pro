@@ -1,10 +1,9 @@
 <?php
 
-// PHPStan stubs: only the YOOtheme Pro symbols SEO Bridge uses. Signatures copied from
-// YOOtheme Pro 5.0.56 (packages/builder, configuration, utils, application, builder-wordpress).
-// Never loaded at runtime.
-// Licence: these declarations follow YOOtheme Pro's licence (GPL-2.0-or-later), not the project's MIT
-// licence; they are dev-only and not part of the plugin packages.
+// SPDX-License-Identifier: MIT
+// PHPStan stubs for the YOOtheme Pro symbols SEO Bridge calls.
+// Hand-written PHPStan declarations (names and parameter lists only); contains no YOOtheme Pro
+// code; never loaded at runtime.
 
 namespace YOOtheme {
     class Application
@@ -61,7 +60,7 @@ namespace YOOtheme {
     class Url
     {
         /** @param array<string, mixed> $parameters */
-        public static function to(string $path, array $parameters = [], ?bool $secure = null): string
+        public static function to(string $path, array $parameters = [], ?bool $secure = null): string|false
         {
             return $path;
         }

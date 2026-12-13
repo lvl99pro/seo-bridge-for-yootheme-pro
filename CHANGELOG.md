@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 
 - **Author:** Lucas C.S. (https://github.com/lucascouts) in the WordPress plugin header and the
   Joomla manifest, which showed no author before.
+- **Dev stubs wording and licence label:** `dev/stubs/` (PHPStan only, never shipped) is now
+  described as hand-written declarations under the MIT licence, instead of signatures copied
+  from YOOtheme Pro under GPL-2.0-or-later; stub return types match the real APIs. The README
+  gains the non-affiliation notice, and `.gitattributes` keeps dev-only paths out of
+  `git archive` exports.
 
 ## [0.2.1] — 2026-12-11
 

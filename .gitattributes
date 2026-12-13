@@ -1,0 +1,12 @@
+# Dev-only paths: kept out of `git archive` exports (release zips come from bin/build.sh).
+/.github export-ignore
+/bin export-ignore
+/dev export-ignore
+/docs export-ignore
+/tests export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.pre-commit-config.yaml export-ignore
+/phpstan.dist.neon export-ignore
+/phpunit.xml.dist export-ignore
+/pint.json export-ignore
