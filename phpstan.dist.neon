@@ -3,7 +3,7 @@
 # packages, so dev/stubs/ declares only what the bridge calls (hand-written declarations).
 parameters:
     level: max
-    phpVersion: 80100 # the plugins support PHP 8.1+
+    phpVersion: 80300 # the plugins support PHP 8.3+
     paths:
         - core/src
         - wordpress/src

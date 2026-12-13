@@ -4,8 +4,8 @@ Open-source bridge (MIT) between YOOtheme Pro and the SEO plugin your site alrea
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** 0.2.1 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.2.1). It has been tested on WordPress
-(Yoast, Rank Math, All in One SEO, SEOPress, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.56.
+**Status:** 0.3.0 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.3.0). It has been tested on WordPress
+(Yoast, Rank Math, All in One SEO, SEOPress, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.58.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -20,7 +20,7 @@ outputs its structured data.
 - **Joomla:** System → Install → Extensions → upload `seo-bridge-joomla-<version>.zip`, then enable
   **System - SEO Bridge for YOOtheme Pro** in the plugin manager.
 
-Check the download against `SHA256SUMS` (`sha256sum -c SHA256SUMS`). Requirements: PHP 8.1+ and
+Check the download against `SHA256SUMS` (`sha256sum -c SHA256SUMS`). Requirements: PHP 8.3+ and
 YOOtheme Pro 5.0.53 or later.
 
 **Security floor.** YOOtheme Pro 5.0.0–5.0.52 have an unauthenticated remote code execution in
@@ -88,7 +88,7 @@ are pinned and `bin/check_deps_age.py` refuses any package younger than 7 days.
 
 ```bash
 composer test       # PHPUnit
-composer analyse    # PHPStan, level max, PHP 8.1 target
+composer analyse    # PHPStan, level max, PHP 8.3 target
 pre-commit install  # gitleaks, dependency age, PHPUnit and PHPStan before every commit
 ```
 
