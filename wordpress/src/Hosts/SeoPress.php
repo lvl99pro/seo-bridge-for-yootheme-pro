@@ -36,10 +36,10 @@ final class SeoPress
 
     public static function feed(PageSeoData $data): void
     {
-        $postId = (int) get_queried_object_id();
-        $own = static fn(string ...$keys): bool => Plugin::hasPostMeta($postId, ...$keys);
+        $own = static fn(string ...$keys): bool => Plugin::hasOwnMeta(...$keys);
 
-        if ($data->title !== '' && !$own('_seopress_titles_title')) {
+        // Title: posts only (archive templates use %%term_title%%).
+        if ($data->title !== '' && Plugin::postId() > 0 && !$own('_seopress_titles_title')) {
             add_filter('seopress_titles_template_variables_array', static function ($variables) {
                 self::$variables = is_array($variables) ? array_values($variables) : [];
 
@@ -52,7 +52,8 @@ final class SeoPress
 
                 foreach (self::$variables as $i => $variable) {
                     if (in_array($variable, ['%%post_title%%', '%%title%%'], true) && array_key_exists($i, $replace)) {
-                        $replace[$i] = $data->title;
+                        // SEOPress escapes its own values and prints the title as is.
+                        $replace[$i] = esc_attr($data->title);
                     }
                 }
 

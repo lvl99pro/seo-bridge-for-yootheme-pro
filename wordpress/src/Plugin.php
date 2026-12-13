@@ -14,6 +14,7 @@ use SeoBridge\WordPress\Hosts\Aioseo;
 use SeoBridge\WordPress\Hosts\SeoPress;
 use Throwable;
 use WP_Post;
+use WP_Term;
 use YOOtheme\Builder;
 use YOOtheme\Builder\Wordpress\PostHelper;
 use YOOtheme\Config;
@@ -117,7 +118,7 @@ final class Plugin
 
         // A Schema element that failed is skipped; someone must look at its values.
         foreach ($errors as $error) {
-            error_log('event=seo_bridge.schema_error level=ERROR url=' . self::pageUrl() . ' error=' . json_encode($error));
+            error_log('event=seo_bridge.schema_error level=ERROR path=' . self::requestPath() . ' error=' . json_encode($error));
         }
 
         if ($typed !== []) {
@@ -326,10 +327,12 @@ final class Plugin
      */
     private static function feedYoast(PageSeoData $data): void
     {
-        $postId = (int) get_queried_object_id();
-        $explicit = static fn(string ...$keys): bool => self::hasPostMeta($postId, ...$keys);
+        $postId = self::postId();
+        $explicit = static fn(string ...$keys): bool => self::yoastOwn(...$keys);
 
-        if ($data->title !== '') {
+        // Title: posts only. Archive title templates use %%term_title%% / %%name%%, and an archive
+        // has no post ID to match the replacement against.
+        if ($data->title !== '' && $postId > 0) {
             add_filter('wpseo_replacements', static function ($replacements, $args) use ($data, $postId) {
                 // Only for the page being rendered: replacement vars also run for other objects.
                 $isCurrent = self::objectId($args) === $postId;
@@ -386,11 +389,63 @@ final class Plugin
         }
     }
 
-    /** @internal shared with the host adapters */
-    public static function hasPostMeta(int $postId, string ...$keys): bool
+    /**
+     * The queried post's ID; 0 on archives, search and 404 pages, whose queried object is a term,
+     * a user or nothing (get_queried_object_id() would return a term or user ID there).
+     *
+     * @internal shared with the host adapters
+     */
+    public static function postId(): int
     {
+        $object = get_queried_object();
+
+        return $object instanceof WP_Post ? (int) $object->ID : 0;
+    }
+
+    /**
+     * Whether any of these values was set by hand for the queried post or term: post meta on a
+     * post, term meta (same keys: Rank Math, SEOPress) on a category/tag archive, nothing else.
+     *
+     * @internal shared with the host adapters
+     */
+    public static function hasOwnMeta(string ...$keys): bool
+    {
+        $object = get_queried_object();
+
         foreach ($keys as $key) {
-            $value = $postId > 0 ? get_post_meta($postId, $key, true) : '';
+            $value = match (true) {
+                $object instanceof WP_Post => get_post_meta($object->ID, $key, true),
+                $object instanceof WP_Term => get_term_meta($object->term_id, $key, true),
+                default => '',
+            };
+
+            if (is_scalar($value) && (string) $value !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Yoast keeps a post's values in post meta ("_yoast_wpseo_metadesc") but a term's in its own
+     * option, read through WPSEO_Taxonomy_Meta ("desc", "opengraph-image"…).
+     */
+    private static function yoastOwn(string ...$keys): bool
+    {
+        $object = get_queried_object();
+
+        if (!$object instanceof WP_Term) {
+            return self::hasOwnMeta(...$keys);
+        }
+
+        if (!class_exists('WPSEO_Taxonomy_Meta')) {
+            return false;
+        }
+
+        foreach ($keys as $key) {
+            $name = str_replace(['_yoast_wpseo_', 'metadesc'], ['', 'desc'], $key);
+            $value = \WPSEO_Taxonomy_Meta::get_term_meta($object, $object->taxonomy, $name);
 
             if (is_scalar($value) && (string) $value !== '') {
                 return true;
@@ -443,10 +498,11 @@ final class Plugin
      */
     private static function feedRankMath(PageSeoData $data): void
     {
-        $postId = (int) get_queried_object_id();
-        $explicit = static fn(string ...$keys): bool => self::hasPostMeta($postId, ...$keys);
+        $postId = self::postId();
+        $explicit = static fn(string ...$keys): bool => self::hasOwnMeta(...$keys);
 
-        if ($data->title !== '') {
+        // Title: posts only (archive templates use %term%; no post ID to match against).
+        if ($data->title !== '' && $postId > 0) {
             add_filter('rank_math/replacements', static function ($replacements, $args) use ($data, $postId) {
                 // Only for the page being rendered: replacement vars also run for other objects.
                 $isCurrent = self::objectId($args) === $postId;

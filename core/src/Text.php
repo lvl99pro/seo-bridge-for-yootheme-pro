@@ -18,7 +18,8 @@ final class Text
             return '';
         }
 
-        $html = (string) preg_replace(self::BLOCK_TAG, ' ', (string) $value);
+        // Invalid UTF-8 would make every /u regex below return null and lose the whole text.
+        $html = (string) preg_replace(self::BLOCK_TAG, ' ', mb_scrub((string) $value, 'UTF-8'));
 
         // Strip, decode, strip again: escaped markup (&lt;b&gt;) must not come back as a tag.
         $text = self::stripTags(html_entity_decode(self::stripTags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));

@@ -16,6 +16,29 @@ All notable changes to this project are documented here. The format follows
   gains the non-affiliation notice, and `.gitattributes` keeps dev-only paths out of
   `git archive` exports.
 
+## [Unreleased]
+
+### Fixed
+
+- Archive templates (category, tag, author) on WordPress: the queried term or user ID was used as
+  a post ID, so a hand-set value on an unrelated post with the same number could block the bridge
+  description/image, and with AIOSEO the wrong text could be swapped in the title. Hand-set values
+  are now read from the term (Yoast taxonomy meta, Rank Math / SEOPress term meta); the bridge title
+  applies to posts only (archive title templates use term variables).
+- Text with invalid UTF-8 no longer loses the whole value (the bad bytes become "?").
+- SEOPress: the bridge title is escaped like SEOPress's own values before it reaches `<title>`.
+
+### Security
+
+- Error logs carry the request path only, never the query string (Joomla logged the full URL).
+
+### Changed
+
+- Both elements moved to the **Yoolab** group in the element picker, icons in #4f5bf0.
+- Joomla: install script refuses Joomla below 5.4 and PHP below 8.1; plugin name, description and
+  the YOOtheme version notice come from language files (en-GB); the plugin is built without the
+  dispatcher constructor argument, which Joomla 7 removes.
+
 ## [0.2.1] — 2026-12-11
 
 ### Security

@@ -33,14 +33,14 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
 
 ## Use
 
-1. In the YOOtheme builder, add the **SEO** element (group *System*) to a template or a page layout.
+1. In the YOOtheme builder, add the **SEO** element (group *Yoolab*, last in the element list) to a template or a page layout.
    It renders nothing on the page.
 2. Type values, or map them to content: first pick a source in **Advanced → Dynamic Content**
    (e.g. *Page*, or the template's post/article); then each field offers **Dynamic**.
 3. Optional: tick **Structured data → Remove all structured data** to print no JSON-LD on that
    page (the SEO plugin's included).
 4. For an event, a product, a business or a video page, add the **Schema** element (group
-   *System*), pick the type (*Event*, *Product*, *Local business* or *Video*) and map its fields.
+   *Yoolab*), pick the type (*Event*, *Product*, *Local business* or *Video*) and map its fields.
    It joins the SEO plugin's JSON-LD graph; with a required field empty it outputs nothing (Event:
    name, start date, location; Product: name, price, currency; Local business: name, street or
    city; Video: name, upload date, thumbnail — taken from YouTube for YouTube links). Opening

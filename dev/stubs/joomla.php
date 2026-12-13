@@ -121,6 +121,19 @@ namespace Joomla\CMS\Plugin {
 
     abstract class CMSPlugin
     {
+        /** @param array<string, mixed> $config */
+        public function __construct(array $config = []) {}
+
+        public function setDispatcher(DispatcherInterface $dispatcher): static
+        {
+            return $this;
+        }
+
+        public function loadLanguage(string $extension = '', string $basePath = ''): bool
+        {
+            return true;
+        }
+
         protected function getApplication(): ?CMSApplicationInterface
         {
             return null;
@@ -141,6 +154,11 @@ namespace Joomla\CMS\Language {
         {
             return $string;
         }
+
+        public static function _(string $string): string
+        {
+            return $string;
+        }
     }
 }
 
@@ -155,6 +173,11 @@ namespace Joomla\CMS\Uri {
         public static function getInstance(string $uri = 'SERVER'): self
         {
             return new self();
+        }
+
+        public function getPath(): string
+        {
+            return '';
         }
 
         /** @param list<string> $parts */

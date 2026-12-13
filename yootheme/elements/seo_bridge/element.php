@@ -10,7 +10,7 @@ declare(strict_types=1);
 return [
     'name' => 'seo_bridge',
     'title' => 'SEO',
-    'group' => 'system',
+    'group' => 'yoolab',
     'icon' => '${url:images/icon.svg}',
     'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,

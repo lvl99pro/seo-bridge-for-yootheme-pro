@@ -146,7 +146,7 @@ foreach ($product as $key => $field) {
 return [
     'name' => 'seo_schema',
     'title' => 'Schema',
-    'group' => 'system',
+    'group' => 'yoolab',
     'icon' => '${url:images/icon.svg}',
     'iconSmall' => '${url:images/iconSmall.svg}',
     'element' => true,

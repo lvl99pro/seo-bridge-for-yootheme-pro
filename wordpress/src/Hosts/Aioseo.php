@@ -36,7 +36,7 @@ final class Aioseo
 
     public static function feed(PageSeoData $data): void
     {
-        $postId = (int) get_queried_object_id();
+        $postId = Plugin::postId(); // 0 on archives: no title swap, no per-post values
         $own = self::ownValues($postId);
 
         if ($data->title !== '' && $own['title'] === '' && $postId > 0) {
