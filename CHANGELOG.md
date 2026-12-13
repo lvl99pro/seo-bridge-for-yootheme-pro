@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The SEO Framework: the theme's breadcrumb schema (RDFa from the Breadcrumbs element, JSON-LD
+  from the site breadcrumbs) now steps aside when The SEO Framework describes the breadcrumbs, so
+  the page carries one BreadcrumbList instead of two. The SEO Framework nests it inside its WebPage
+  node, which the host-graph check now reads. Head values stay The SEO Framework's own: there is
+  still no adapter feeding it.
+
 ## [0.3.0] — 2026-12-13
 
 Upgrading keeps every element and its stored values (field names are unchanged). Sites on PHP

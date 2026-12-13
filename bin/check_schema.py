@@ -256,7 +256,8 @@ def main() -> int:
     nodes = nodes_of(html)
     failures = []
 
-    breadcrumbs = sum(1 for n in nodes if "BreadcrumbList" in types(n))
+    # Nested nodes count too: The SEO Framework puts its BreadcrumbList inside WebPage.
+    breadcrumbs = sum(1 for n in walk(nodes) if "BreadcrumbList" in types(n))
     breadcrumbs += len(RDFA_BREADCRUMBS.findall(html))
     if expected_breadcrumbs is None and breadcrumbs > 1:
         failures.append(f"duplicate_breadcrumbs={breadcrumbs}")

@@ -11,7 +11,8 @@ The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the ch
 
 Other SEO plugins (The SEO Framework, Slim SEO, SmartCrawl, Squirrly) are detected and left alone:
 the bridge then prints no head tags of its own, so nothing is duplicated; the Schema element still
-outputs its structured data.
+outputs its structured data. With The SEO Framework, the theme's breadcrumb schema also steps aside
+when its graph already has a BreadcrumbList.
 
 ## Install
 

@@ -14,17 +14,28 @@ final class HostSchema
     /** @var array<string, true> */
     private static array $types = [];
 
-    /** @param array<mixed> $graph */
+    /**
+     * Every typed node counts, nested ones too: The SEO Framework nests its BreadcrumbList inside
+     * WebPage ("breadcrumb") instead of listing it in the graph.
+     *
+     * @param array<mixed> $graph
+     */
     public static function record(array $graph): void
     {
         foreach ($graph as $node) {
-            $types = is_array($node) ? ($node['@type'] ?? null) : null;
+            if (!is_array($node)) {
+                continue;
+            }
+
+            $types = $node['@type'] ?? null;
 
             foreach (is_array($types) ? $types : [$types] as $type) {
                 if (is_string($type)) {
                     self::$types[$type] = true;
                 }
             }
+
+            self::record($node);
         }
     }
 

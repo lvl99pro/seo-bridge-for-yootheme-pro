@@ -66,6 +66,9 @@ final class Plugin
             add_filter('wpseo_schema_graph', $record, PHP_INT_MAX);
             add_filter('rank_math/json_ld', $record, 999);
             add_filter('aioseo_schema_output', $record, PHP_INT_MAX);
+            // The SEO Framework has no adapter (its head keeps its own values), but its graph still
+            // decides whether the theme's breadcrumb schema steps aside.
+            add_filter('the_seo_framework_schema_graph_data', $record, PHP_INT_MAX);
         }, 20);
     }
 
