@@ -10,7 +10,7 @@
         "laravel/pint": "1.32.3",
         "php-stubs/wordpress-stubs": "v7.1.5",
         "phpstan/phpstan": "2.4.0",
-        "phpunit/phpunit": "13.4.8"
+        "phpunit/phpunit": "13.5.1"
     },
     "autoload-dev": {
         "psr-4": {
