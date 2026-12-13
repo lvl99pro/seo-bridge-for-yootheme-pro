@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       SEO Bridge for YOOtheme Pro
  * Description:       Feeds your SEO plugin with values from YOOtheme Pro layouts and dynamic templates, and adds typed structured data (Event, Product, Local business, Video).
- * Version:           0.3.0
+ * Version:           0.4.0
  * Author:            Lucas C.S.
  * Author URI:        https://github.com/lucascouts
  * Requires at least: 6.4

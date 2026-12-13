@@ -4,13 +4,12 @@ Open-source bridge (MIT) between YOOtheme Pro and the SEO plugin your site alrea
 uses. It feeds that plugin with values it cannot see in a YOOtheme site: dynamic-template fields
 as title, description and social image. It does **not** replace your SEO plugin.
 
-**Status:** 0.3.0 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.3.0). It has been tested on WordPress
-(Yoast, Rank Math, All in One SEO, SEOPress, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.58.
+**Status:** 0.4.0 — [released](https://github.com/lvl99pro/seo-bridge-for-yootheme-pro/releases/tag/v0.4.0). It has been tested on WordPress
+(Yoast, Rank Math, All in One SEO, SEOPress, The SEO Framework, no SEO plugin) and Joomla (core schema.org on and off) with YOOtheme Pro 5.0.58.
 The log of every step is in [docs/spike-phase0.md](docs/spike-phase0.md); the changes are in
 [CHANGELOG.md](CHANGELOG.md).
 
-The SEO Framework 5.0+ is fed the same way (not released yet, see [CHANGELOG.md](CHANGELOG.md)).
-Other SEO plugins (Slim SEO, SmartCrawl, Squirrly) are detected and left alone: the bridge then
+The SEO Framework needs 5.0 or later. Other SEO plugins (Slim SEO, SmartCrawl, Squirrly) are detected and left alone: the bridge then
 prints no head tags of its own, so nothing is duplicated; the Schema element still outputs its
 structured data.
 

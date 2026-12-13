@@ -17,6 +17,8 @@
 # builder layout) shows the theme's site breadcrumbs (JSON-LD), switched on for the run. Each page
 # must describe exactly one BreadcrumbList: the SEO plugin's when it has one, else the theme's.
 # The post template also holds four Schema elements: one valid Event, Product, LocalBusiness and VideoObject per host.
+# With The SEO Framework it also checks a category archive and a static front page (term and home page
+# values typed in TSF win).
 # Leaves the sandbox as found: fixture restored, test meta removed, Yoast active.
 #
 # Usage: dev/run-wp-matrix.sh [<sandbox-dir>]   (default: ../page-builder/sandbox)
@@ -139,11 +141,16 @@ clear_explicit() {
 }
 
 wp eval-file /fx/setup-wp-page.php >/dev/null
+# A run that died before its EXIT trap can leave the archive template or the static front page behind.
+wp eval-file /fx/setup-wp-archive-front.php archive off >/dev/null
+wp eval-file /fx/setup-wp-archive-front.php front off >/dev/null
 wp eval-file /fx/theme-breadcrumbs.php on >/dev/null
 # Leave the sandbox as found even when a step aborts: fixture, theme setting, Yoast active.
 # shellcheck disable=SC2329 # invoked by the EXIT trap below
 restore() {
 	wp eval-file /fx/theme-breadcrumbs.php off >/dev/null || true
+	wp eval-file /fx/setup-wp-archive-front.php archive off >/dev/null || true
+	wp eval-file /fx/setup-wp-archive-front.php front off >/dev/null || true
 	wp eval-file /fx/rankmath-local.php off >/dev/null || true
 	wp eval-file /fx/setup-wp.php >/dev/null || true
 	clear_explicit || true
@@ -199,6 +206,22 @@ for host in rankmath yoast aioseo seopress tsf standalone; do
 	check "$host-no-schema" "$url" "Bridge: " "Bridge: Spike excerpt" "$title" "$featured"
 	"$root/bin/check_schema.py" "$host-no-schema-json-ld" "$url" absent || rc=1
 done
+
+# The SEO Framework on a category archive and a static front page: the bridge feeds description and
+# image (archives keep TSF's own title), and what was typed in TSF for the term or the home page wins.
+use_host tsf
+cat_url="http://localhost:8080/category/uncategorized/"
+home_url="http://localhost:8080/"
+wp eval-file /fx/setup-wp-archive-front.php archive on >/dev/null
+check tsf-archive "$cat_url" "Category: Uncategorized" "Archive description typed" "Category: Uncategorized - YOOtheme Lab" "$static"
+wp eval-file /fx/setup-wp-archive-front.php archive own >/dev/null
+check tsf-archive-own "$cat_url" "Category: Uncategorized" "Term description written by hand." "Category: Uncategorized - YOOtheme Lab" "$static"
+wp eval-file /fx/setup-wp-archive-front.php archive off >/dev/null
+wp eval-file /fx/setup-wp-archive-front.php front on >/dev/null
+check tsf-front "$home_url" "Page: " "Static page description" "Page: Bridge page fixture" "$static"
+wp eval-file /fx/setup-wp-archive-front.php front own >/dev/null
+check tsf-front-own "$home_url" "Page: " "Home description written by hand." "Page: Bridge page fixture" "$static"
+wp eval-file /fx/setup-wp-archive-front.php front off >/dev/null
 
 echo "event=seo_bridge.matrix overall_rc=$rc"
 exit "$rc"
