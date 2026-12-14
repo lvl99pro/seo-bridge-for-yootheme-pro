@@ -7,7 +7,8 @@
 #      duplicate nodes; an article's own "Full article image" wins over the bridge image.
 #   4. a Schema element (Event) merged into the core graph, linked to its WebPage; with the core
 #      schema.org plugin off, printed as the bridge's own graph;
-#   5. the element's "no structured data" switch: head unchanged, no ld+json and no RDFa on the page.
+#   5. the element's "no structured data" switch: head unchanged, no ld+json and no RDFa on the page;
+#   6. a Meta Description typed on the article wins over the element's description.
 # Needs: dist/ built (bin/build.sh) and deployed to plugins/system/seobridge.
 #
 # Usage: dev/run-joomla-matrix.sh [<joomla-container>]   (default: yootheme-lab-joomla-1)
@@ -54,6 +55,25 @@ full_image() {
 	docker exec "$container" rm -rf /var/www/html/administrator/cache/schemaorg /var/www/html/cache/schemaorg
 }
 
+# Sets (or clears, with "") the article's own Meta Description, as an editor would.
+metadesc() {
+	docker exec "$container" php -r '
+		require "/var/www/html/configuration.php";
+		$c = new JConfig(); $db = new mysqli($c->host, $c->user, $c->password, $c->db);
+		$id = (int) $argv[1]; $desc = $argv[2];
+		$stmt = $db->prepare("UPDATE {$c->dbprefix}content SET metadesc = ? WHERE id = ?");
+		$stmt->bind_param("si", $desc, $id);
+		$stmt->execute();
+	' "$1" "$2"
+}
+
+# A Meta Description typed on the article wins over the element (head and og:description); the
+# element's title still applies.
+metadesc "${template_id#article=}" "Description written by hand."
+"$root/bin/check_head.py" joomla-own-description "$base&id=${template_id#article=}" "Bridge: " "Description written by hand." \
+	"Bridge: SEO Bridge spike article" "joomla_black.png" || rc=1
+metadesc "${template_id#article=}" ""
+
 # Known starting state: no "Full article image" (also clears the schema cache).
 full_image "${template_id#article=}" ""
 # The template holds a builder Breadcrumbs element; Joomla core prints no BreadcrumbList, so the
@@ -78,7 +98,7 @@ schemaorg_plugin() {
 		$stmt->execute();
 	' "$1"
 }
-trap 'schemaorg_plugin 1' EXIT
+trap 'schemaorg_plugin 1; metadesc "${template_id#article=}" ""' EXIT
 schemaorg_plugin 0
 schema joomla-event-standalone "$base&id=${template_id#article=}" - - --event "SEO Bridge spike article" --product "Bridge test mug" --business "Bridge test bakery" --video "Bridge test video"
 schemaorg_plugin 1

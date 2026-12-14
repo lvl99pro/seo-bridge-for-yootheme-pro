@@ -8,14 +8,20 @@ defined('_JEXEC') or die;
 
 use DateTimeZone;
 use Joomla\CMS\Application\CMSApplicationInterface;
+use Joomla\CMS\Application\SiteApplication;
 use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Event\Model\PrepareFormEvent;
 use Joomla\CMS\Event\Plugin\System\Schemaorg\BeforeCompileHeadEvent;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Database\DatabaseAwareInterface;
+use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
+use Joomla\Plugin\System\SeoBridge\Admin\HelpScreens;
 use SeoBridge\Core\Collector;
+use SeoBridge\Core\JoomlaHead;
 use SeoBridge\Core\PageSeoData;
 use SeoBridge\Core\Schema\GraphEnricher;
 use SeoBridge\Core\Schema\TypedNodes;
@@ -32,7 +38,8 @@ use function YOOtheme\app;
  * The SEO element only collects values when it renders. They are written at onBeforeCompileHead,
  * after the component, template and modules have rendered: an article's own builder layout renders
  * inside the component, BEFORE com_content sets the page title, so writing at render time would
- * be overwritten. Scope: no SEO extension (standalone).
+ * be overwritten. Scope: no SEO extension (standalone). What the user set by hand wins (JoomlaHead):
+ * a Meta Description of the article, category or menu item, a Browser Page Title of the menu item.
  *
  * Joomla core schema.org: its system plugin builds the JSON-LD graph at onBeforeCompileHead from
  * the document title/description, so the head is written first (Priority::HIGH). The graph is then
@@ -48,13 +55,18 @@ use function YOOtheme\app;
  * element in a template or in an article's own layout has been collected; one in a module renders
  * later and can still feed the head, but not the switch.
  */
-final class SeoBridge extends CMSPlugin implements SubscriberInterface
+final class SeoBridge extends CMSPlugin implements SubscriberInterface, DatabaseAwareInterface
 {
+    use DatabaseAwareTrait;
+
     private const CORE_SCHEMA_PLUGIN = 'Joomla\\Plugin\\System\\Schemaorg\\Extension\\Schemaorg';
 
     private const TYPED_ASSET = 'seobridge.schema';
 
     private bool $booted = false;
+
+    /** Core classes autoloaded and YOOtheme Pro supported: the admin help screens may run. */
+    private bool $coreLoaded = false;
 
     /** YOOtheme Pro version the bridge refused to run on (administrator requests only) */
     private ?string $refused = null;
@@ -69,6 +81,7 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
             'onBeforeRender' => ['onBeforeRender', Priority::NORMAL],
             'onBeforeCompileHead' => ['onBeforeCompileHead', Priority::HIGH],
             'onSchemaBeforeCompileHead' => ['onSchemaBeforeCompileHead', Priority::LOW],
+            'onContentPrepareForm' => ['onContentPrepareForm', Priority::NORMAL],
         ];
     }
 
@@ -107,6 +120,8 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
 
             return;
         }
+
+        $this->coreLoaded = true;
 
         if (!function_exists('YOOtheme\app')) {
             return; // YOOtheme is not booted on this administrator screen.
@@ -151,6 +166,17 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
             htmlspecialchars($version, ENT_QUOTES, 'UTF-8'),
             ThemeVersion::MINIMUM,
         ), 'warning');
+    }
+
+    /** Read-only help tabs on the plugin's and the article's edit screens (administrator only). */
+    public function onContentPrepareForm(PrepareFormEvent $event): void
+    {
+        if (!$this->coreLoaded || $this->getApplication()?->isClient('administrator') !== true) {
+            return;
+        }
+
+        $this->loadLanguage();
+        (new HelpScreens($this->getDatabase()))->prepareForm($event->getForm(), $event->getData());
     }
 
     public function onBeforeCompileHead(): void
@@ -298,6 +324,27 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         };
     }
 
+    /** The menu item's Browser Page Title, when that item links to the page being shown. */
+    private function ownTitle(CMSApplicationInterface $app): ?string
+    {
+        if (!$app instanceof SiteApplication) {
+            return null;
+        }
+
+        $active = $app->getMenu()?->getActive();
+        $pageTitle = $active?->getParams()->get('page_title', '');
+        $input = $app->getInput();
+
+        if (
+            $active === null || !is_string($pageTitle)
+            || !JoomlaHead::ownTitle($active->query, $pageTitle, $input->getCmd('option'), $input->getCmd('view'), $input->getInt('id'))
+        ) {
+            return null;
+        }
+
+        return trim($pageTitle);
+    }
+
     private function writeHead(PageSeoData $data): void
     {
         $app = $this->getApplication();
@@ -308,13 +355,27 @@ final class SeoBridge extends CMSPlugin implements SubscriberInterface
         }
 
         if ($data->title !== '') {
-            $document->setTitle($this->withSiteName($app, $data->title));
-            $document->setMetaData('og:title', $data->title, 'property');
+            $own = $this->ownTitle($app);
+
+            // A Browser Page Title typed on the menu item stays; social previews follow it.
+            if ($own === null) {
+                $document->setTitle($this->withSiteName($app, $data->title));
+            }
+
+            $document->setMetaData('og:title', $own ?? $data->title, 'property');
         }
 
         if ($data->description !== '') {
-            $document->setDescription($data->description);
-            $document->setMetaData('og:description', $data->description, 'property');
+            $current = $document->getDescription() ?? '';
+            $siteDefault = $app->get('MetaDesc', '');
+
+            // A Meta Description typed for this page stays; social previews follow it.
+            if (JoomlaHead::ownDescription($current, is_string($siteDefault) ? $siteDefault : '')) {
+                $document->setMetaData('og:description', $current, 'property');
+            } else {
+                $document->setDescription($data->description);
+                $document->setMetaData('og:description', $data->description, 'property');
+            }
         }
 
         if ($data->image !== '') {

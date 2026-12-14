@@ -49,10 +49,15 @@ Plan: [`../docs/research/2026-12-10-seo-bridge-plan.md`](../docs/research/2026-1
    theme's own breadcrumb schema (site breadcrumbs, Breadcrumbs element) steps aside; the visible
    trail stays. A value you wrote by hand on a post in that
    plugin always wins; otherwise the element's values replace the plugin's automatic ones.
+   Joomla (no SEO extension) follows the same rule: a Meta Description set on the article, its
+   category or its menu item, and a Browser Page Title set on its menu item, win over the element.
 6. WordPress: **Tools → SEO Bridge** lists the templates and builder pages that hold the
    elements, what each one sets and which value wins with your SEO plugin, with links into the
    builder. The post editor shows a **SEO Bridge** box naming the template (matched the way the
    theme matches it) or layout that feeds that post.
+   Joomla: the same help is the **How it works** tab of *System - SEO Bridge for YOOtheme Pro*
+   (System → Plugins), and the article editor has a **SEO Bridge** tab naming the template or
+   layout that feeds that article.
 
 ## Layout
 

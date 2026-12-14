@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Joomla: **How it works** tab on the plugin's edit screen (System → Plugins → System - SEO Bridge
+  for YOOtheme Pro): how the elements work, which value wins, the templates and builder articles
+  that hold an SEO or Schema element (what each sets, static or dynamic) and a button that opens
+  the YOOtheme customizer. Read-only.
+- Joomla: **SEO Bridge** tab on the article edit screen naming the YOOtheme template (matched like
+  the theme does: category with or without child categories, tags, language) or the article's own
+  builder layout that feeds its search and social values.
+
+### Changed
+
+- Joomla: what was set by hand now wins over the SEO element, as with the WordPress SEO plugins. A
+  Meta Description of the article, its category or its menu item stays (og:description follows
+  it), and so does a Browser Page Title of the menu item that links to the page (og:title follows
+  it). The site's global Meta Description is a default and is still replaced. Before, the element
+  replaced both.
+
 ## [0.4.0] — 2026-12-13
 
 Upgrading keeps every element and its stored values; nothing changes for sites on Yoast, Rank Math,
