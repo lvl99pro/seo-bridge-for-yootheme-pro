@@ -83,6 +83,12 @@ namespace Joomla\CMS\Document {
         {
             return $this;
         }
+
+        /** Null when the page has no description (seen on Joomla 6.2: no site-wide Meta Description). */
+        public function getDescription(): ?string
+        {
+            return null;
+        }
     }
 
     class HtmlDocument extends Document {}
@@ -116,6 +122,14 @@ namespace Joomla\CMS\User {
 }
 
 namespace Joomla\CMS\Plugin {
+    class PluginHelper
+    {
+        public static function isEnabled(string $type, ?string $plugin = null): bool
+        {
+            return false;
+        }
+    }
+
     use Joomla\CMS\Application\CMSApplicationInterface;
     use Joomla\Event\DispatcherInterface;
 
@@ -201,6 +215,11 @@ namespace Joomla\Registry {
         {
             return $value;
         }
+
+        public function get(string $path, mixed $default = null): mixed
+        {
+            return $default;
+        }
     }
 }
 
@@ -217,6 +236,162 @@ namespace Joomla\CMS\Event\Plugin\System\Schemaorg {
         public function getContext(): string
         {
             return '';
+        }
+    }
+}
+
+namespace Joomla\Input {
+    class Input
+    {
+        public function getCmd(string $name, string $default = ''): string
+        {
+            return $default;
+        }
+
+        public function getInt(string $name, int $default = 0): int
+        {
+            return $default;
+        }
+    }
+}
+
+namespace Joomla\CMS\Menu {
+    use Joomla\Registry\Registry;
+
+    class MenuItem
+    {
+        /** @var array<mixed> the link's query (option, view, id…) */
+        public array $query = [];
+
+        public function getParams(): Registry
+        {
+            return new Registry();
+        }
+    }
+
+    abstract class AbstractMenu
+    {
+        public function getActive(): ?MenuItem
+        {
+            return null;
+        }
+    }
+}
+
+namespace Joomla\CMS\Application {
+    use Joomla\CMS\Menu\AbstractMenu;
+    use Joomla\Input\Input;
+
+    abstract class SiteApplication implements CMSApplicationInterface
+    {
+        public function getMenu(): ?AbstractMenu
+        {
+            return null;
+        }
+
+        public function getInput(): Input
+        {
+            return new Input();
+        }
+    }
+}
+
+namespace Joomla\Database {
+    class ParameterType
+    {
+        public const INTEGER = 'int';
+
+        public const STRING = 'string';
+    }
+
+    interface QueryInterface
+    {
+        /** @param string|list<string> $columns */
+        public function select(string|array $columns): static;
+
+        public function from(string $table): static;
+
+        public function where(string $condition): static;
+
+        /** @param list<int|string> $values */
+        public function whereIn(string $column, array $values, string $type = ParameterType::INTEGER): static;
+
+        public function join(string $type, string $table, ?string $condition = null): static;
+
+        public function order(string $columns): static;
+
+        public function bind(string $key, mixed &$value, string $dataType = ParameterType::STRING): static;
+    }
+
+    interface DatabaseInterface
+    {
+        public function getQuery(bool $new = false): QueryInterface;
+
+        /**
+         * @param string|list<string> $name
+         *
+         * @return ($name is string ? string : list<string>)
+         */
+        public function quoteName(string|array $name, ?string $as = null): string|array;
+
+        public function setQuery(QueryInterface|string $query, int $offset = 0, int $limit = 0): static;
+
+        public function loadResult(): mixed;
+
+        /** @return array<mixed> */
+        public function loadColumn(): array;
+
+        /** @return ?array<string, mixed> */
+        public function loadAssoc(): ?array;
+
+        /** @return list<array<string, mixed>> */
+        public function loadAssocList(): array;
+    }
+
+    interface DatabaseAwareInterface
+    {
+        public function setDatabase(DatabaseInterface $db): void;
+    }
+
+    trait DatabaseAwareTrait
+    {
+        public function setDatabase(DatabaseInterface $db): void {}
+
+        protected function getDatabase(): DatabaseInterface
+        {
+            throw new \UnexpectedValueException('stub');
+        }
+    }
+}
+
+namespace Joomla\CMS\Form {
+    class Form
+    {
+        public function getName(): string
+        {
+            return '';
+        }
+
+        public function load(string|\SimpleXMLElement $data, bool $replace = true, string|false $xpath = false): bool
+        {
+            return true;
+        }
+    }
+}
+
+namespace Joomla\CMS\Event\Model {
+    use Joomla\CMS\Form\Form;
+
+    class PrepareFormEvent
+    {
+        public function getForm(): Form
+        {
+            return new Form();
+        }
+
+        public function getData(): mixed
+        {
+            return null;
         }
     }
 }
